@@ -8,6 +8,7 @@ export { parseSudoku, exportSudoku } from './sudoku-parser.js';
 export {
   validateSudoku,
   isSudokuComplete,
+  isSudokuSolved,
   canPlaceValue,
   getPossibleValues,
 } from './sudoku-rules.js';

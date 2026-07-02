@@ -1,17 +1,17 @@
-// Board utilities
-export * from './board/index.js';
+/**
+ * tp-utilities - Shared utilities library
+ * 
+ * Import from specific modules:
+ * - import { ... } from 'tp-utilities/board'
+ * - import { ... } from 'tp-utilities/game-life'
+ * - import { ... } from 'tp-utilities/games'
+ * - import { ... } from 'tp-utilities/l-system'
+ * - import { ... } from 'tp-utilities/turtle'
+ * - import { ... } from 'tp-utilities/xy-graph'
+ */
 
-// Game of Life utilities
-export * from './game-life/index.js';
+// Main index file - use sub-module imports instead
+export {};
 
-// Game engines (binary, sudoku, yakazu, crossword, cryptarithm)
-export * from './games/index.js';
 
-// L-System utilities
-export * from './l-system/index.js';
 
-// Turtle graphics utilities
-export * from './turtle/index.js';
-
-// XY Graph utilities
-export * from './xy-graph/index.js';

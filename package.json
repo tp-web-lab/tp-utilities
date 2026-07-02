@@ -22,6 +22,26 @@
       "import": "./dist/games/index.js",
       "types": "./dist/games/index.d.ts"
     },
+    "./games/binary": {
+      "import": "./dist/games/binary/index.js",
+      "types": "./dist/games/binary/index.d.ts"
+    },
+    "./games/crossword": {
+      "import": "./dist/games/crossword/index.js",
+      "types": "./dist/games/crossword/index.d.ts"
+    },
+    "./games/cryptarithm": {
+      "import": "./dist/games/cryptarithm/index.js",
+      "types": "./dist/games/cryptarithm/index.d.ts"
+    },
+    "./games/sudoku": {
+      "import": "./dist/games/sudoku/index.js",
+      "types": "./dist/games/sudoku/index.d.ts"
+    },
+    "./games/yakazu": {
+      "import": "./dist/games/yakazu/index.js",
+      "types": "./dist/games/yakazu/index.d.ts"
+    },
     "./l-system": {
       "import": "./dist/l-system/index.js",
       "types": "./dist/l-system/index.d.ts"
