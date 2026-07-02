@@ -1,0 +1,44 @@
+source          = { line } ;
+line            = ws , [ statement ] , ws , [ comment ] , eol ;
+comment         = "#" , { ? any char except eol ? } ;
+
+statement       = directive | rule_stmt ;
+
+directive       = key , ws , ":" , ws , value ;
+key             = letter , { letter | digit | "_" | "-" } ;
+
+rule_stmt       = "rule" , ws , ":" , ws , rule_value ;
+
+rule_value      = v2_rule | legacy_rule ;
+
+legacy_rule     = symbol , ws , "=>" , ws , rhs ;
+
+v2_rule         = symbol ,
+                  [ "(" , [ ident_list ] , ")" ] ,
+                  [ ws , ":" , ws , condition ] ,
+                  ws , "=>" , ws , branches ;
+
+branches        = branch , { ws , "|" , ws , branch } ;
+branch          = [ weight , ws , ":" , ws ] , replacement ;
+weight          = number ;
+
+ident_list      = ident , { ws , "," , ws , ident } ;
+ident           = letter | "_" , { letter | digit | "_" } ;
+
+condition       = expr_text ;      (* JS-like expression validated at runtime *)
+rhs             = text ;
+replacement     = text ;
+value           = text ;
+
+symbol          = nonspace_char ;  (* exactly 1 non-space character *)
+text            = { ? any char except eol ? } ;
+
+number          = [ "+" | "-" ] , digit , { digit } , [ "." , { digit } ]
+                | [ "+" | "-" ] , "." , digit , { digit } ;
+
+ws              = { " " | "\t" } ;
+eol             = "\n" | "\r\n" ;
+letter          = "A"…"Z" | "a"…"z" ;
+digit           = "0"…"9" ;
+nonspace_char   = ? any char except whitespace ? ;
+expr_text       = { ? any char except eol ? } ;

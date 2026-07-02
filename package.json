@@ -1,0 +1,61 @@
+{
+  "name": "tp-utilities",
+  "version": "0.0.1",
+  "description": "Shared utilities library for tp-markdown and tp-components",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./board": {
+      "import": "./dist/board/index.js",
+      "types": "./dist/board/index.d.ts"
+    },
+    "./game-life": {
+      "import": "./dist/game-life/index.js",
+      "types": "./dist/game-life/index.d.ts"
+    },
+    "./games": {
+      "import": "./dist/games/index.js",
+      "types": "./dist/games/index.d.ts"
+    },
+    "./l-system": {
+      "import": "./dist/l-system/index.js",
+      "types": "./dist/l-system/index.d.ts"
+    },
+    "./turtle": {
+      "import": "./dist/turtle/index.js",
+      "types": "./dist/turtle/index.d.ts"
+    },
+    "./xy-graph": {
+      "import": "./dist/xy-graph/index.js",
+      "types": "./dist/xy-graph/index.d.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "build:watch": "tsc --project tsconfig.json --watch",
+    "clean": "rm -rf dist"
+  },
+  "keywords": [
+    "utilities",
+    "web-components",
+    "games",
+    "graphics",
+    "l-system",
+    "turtle"
+  ],
+  "author": "tp-web-lab",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.0.0"
+  }
+}

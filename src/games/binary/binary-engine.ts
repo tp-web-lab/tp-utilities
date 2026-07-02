@@ -1,0 +1,563 @@
+/**
+ * @module games/binary/binary-engine
+ * @summary Core binary game engine.
+ */
+
+import { Board } from '../../board/board.js';
+import { parseBinary } from './binary-parser.js';
+import { validateBinary } from './binary-rules.js';
+import type { BinaryCell, BinaryValue, BinaryValidationResult } from './binary-types.js';
+
+export interface BinaryStateChangeEvent {
+  kind: 'input' | 'undo' | 'redo' | 'assist';
+  row: number;
+  col: number;
+}
+
+export interface BinaryEngineOptions {
+  onChange?: (event: BinaryStateChangeEvent) => void;
+}
+
+export class BinaryEngine {
+  private board: Board<BinaryValue> | null = null;
+  private gridElement: HTMLElement | null = null;
+  private readonly onChange?: (event: BinaryStateChangeEvent) => void;
+  private activeCell: { row: number; col: number } | null = null;
+  private revealIncorrect = false;
+  private initialPuzzle = '';
+  private suppressRestoreFocusOnce = false;
+
+  constructor(options: BinaryEngineOptions = {}) {
+    this.onChange = options.onChange;
+  }
+
+  initialize(puzzle: string): void {
+    const cells = parseBinary(puzzle);
+    this.board = new Board(
+      { rows: cells.length, cols: cells[0]?.length ?? 0 },
+      cells,
+    );
+    this.initialPuzzle = puzzle;
+    this.revealIncorrect = false;
+    this.activeCell = null;
+  }
+
+  renderGrid(gridContainer: HTMLElement): void {
+    const cells = this.getBinaryCells();
+    const dimensions = this.board?.getDimensions();
+    if (!cells || !dimensions) {
+      throw new Error('Engine not initialized. Call initialize() first.');
+    }
+
+    this.gridElement = gridContainer;
+    gridContainer.innerHTML = '';
+    gridContainer.className = 'tp-binary-grid';
+    gridContainer.style.gridTemplateColumns = `repeat(${dimensions.cols}, minmax(0, 1fr))`;
+
+    const validation = this.getValidation();
+    const incorrect = new Set(validation.conflicts.map(({ coord }) => `${coord.row}:${coord.col}`));
+
+    for (let row = 0; row < dimensions.rows; row++) {
+      for (let col = 0; col < dimensions.cols; col++) {
+        const cell = cells[row]?.[col];
+        if (!cell) continue;
+
+        const cellEl = document.createElement('div');
+        cellEl.className = 'tp-binary-cell';
+
+        if (cell.isInitial) {
+          cellEl.classList.add('initial');
+        }
+
+        if (this.revealIncorrect && incorrect.has(`${row}:${col}`)) {
+          cellEl.classList.add('incorrect');
+        }
+
+        if (this.isHighlightedCell(row, col)) {
+          cellEl.classList.add('current-line');
+        }
+
+        if (this.activeCell?.row === row && this.activeCell?.col === col) {
+          cellEl.classList.add('current-cell');
+        }
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'tp-binary-input';
+        input.value = cell.value;
+        input.maxLength = 1;
+        input.inputMode = 'numeric';
+        input.readOnly = cell.isInitial;
+        input.dataset.row = String(row);
+        input.dataset.col = String(col);
+        input.setAttribute('aria-label', `Binary cell ${row + 1},${col + 1}`);
+
+        input.addEventListener('click', () => {
+          this.setActiveCell(row, col);
+        });
+
+        input.addEventListener('focus', () => {
+          this.setActiveCell(row, col);
+          if (!cell.isInitial && input.value !== '') {
+            requestAnimationFrame(() => input.select());
+          }
+        });
+
+        if (!cell.isInitial) {
+          input.addEventListener('input', (event) => {
+            const target = event.target as HTMLInputElement;
+            let value = target.value.trim();
+
+            if (value) {
+              value = value.charAt(value.length - 1);
+            }
+
+            if (value && !/^[01]$/.test(value)) {
+              target.value = '';
+              value = '';
+            }
+
+            if (this.revealIncorrect) {
+              this.hideIncorrectCells();
+            }
+
+            this.setCell(row, col, value as BinaryValue);
+          });
+        }
+
+        cellEl.appendChild(input);
+        gridContainer.appendChild(cellEl);
+      }
+    }
+
+    this.attachKeyboardNavigation(gridContainer);
+    this.restoreActiveCellFocus();
+  }
+
+  getValidation(): BinaryValidationResult {
+    const cells = this.getBinaryCells();
+    if (!cells) {
+      return { isValid: true, isComplete: false, conflicts: [] };
+    }
+
+    return validateBinary(cells);
+  }
+
+  countEmptyCells(): number {
+    const cells = this.getBinaryCells();
+    if (!cells) return 0;
+
+    return cells.flat().filter((cell) => cell.value === '').length;
+  }
+
+  countIncorrectCells(): number {
+    return this.getValidation().conflicts.length;
+  }
+
+  isShowingIncorrectCells(): boolean {
+    return this.revealIncorrect;
+  }
+
+  canUndo(): boolean {
+    return this.board?.canUndo() ?? false;
+  }
+
+  canRedo(): boolean {
+    return this.board?.canRedo() ?? false;
+  }
+
+  getActiveCell(): { row: number; col: number } | null {
+    return this.activeCell ? { ...this.activeCell } : null;
+  }
+
+  setActiveCell(row: number, col: number, focus = false): void {
+    if (this.revealIncorrect) {
+      this.hideIncorrectCells();
+    }
+
+    const previous = this.activeCell;
+    this.activeCell = { row, col };
+    this.refreshActiveHighlights();
+
+    if (!previous || previous.row !== row || previous.col !== col) {
+      this.onChange?.({ kind: 'assist', row, col });
+    }
+
+    if (focus) {
+      this.focusCell(row, col);
+    }
+  }
+
+  setCell(
+    row: number,
+    col: number,
+    value: BinaryValue,
+    nextActiveCell: { row: number; col: number } | null = null,
+  ): void {
+    if (!this.board) return;
+
+    if (this.revealIncorrect) {
+      this.hideIncorrectCells();
+    }
+
+    this.activeCell = nextActiveCell ?? { row, col };
+    this.board.setCell({ row, col }, value);
+
+    if (this.gridElement) {
+      this.renderGrid(this.gridElement);
+    }
+
+    this.onChange?.({ kind: 'input', row, col });
+  }
+
+  undo(): void {
+    if (!this.board?.canUndo()) return;
+    this.board.undo();
+    if (this.gridElement) {
+      this.renderGrid(this.gridElement);
+    }
+    this.onChange?.({ kind: 'undo', row: -1, col: -1 });
+  }
+
+  redo(): void {
+    if (!this.board?.canRedo()) return;
+    this.board.redo();
+    if (this.gridElement) {
+      this.renderGrid(this.gridElement);
+    }
+    this.onChange?.({ kind: 'redo', row: -1, col: -1 });
+  }
+
+  showIncorrectCells(): boolean {
+    this.revealIncorrect = true;
+    this.suppressRestoreFocusOnce = true;
+    if (this.gridElement) {
+      this.renderGrid(this.gridElement);
+    }
+    this.onChange?.({ kind: 'assist', row: -1, col: -1 });
+    return this.countIncorrectCells() > 0;
+  }
+
+  clearIncorrectCells(): boolean {
+    if (!this.board) return false;
+
+    const changes = this.getIncorrectCoords().map(({ row, col }) => ({
+      coord: { row, col },
+      value: '' as BinaryValue,
+    }));
+
+    if (changes.length === 0) {
+      return false;
+    }
+
+    const changed = this.board.setCells(changes, 'clear incorrect cells');
+    this.revealIncorrect = false;
+
+    if (changed && this.gridElement) {
+      this.renderGrid(this.gridElement);
+    }
+
+    if (changed) {
+      this.onChange?.({ kind: 'assist', row: -1, col: -1 });
+    }
+
+    return changed;
+  }
+
+  resetGame(): boolean {
+    if (this.initialPuzzle === '') {
+      return false;
+    }
+
+    const cells = parseBinary(this.initialPuzzle);
+    this.board = new Board({ rows: cells.length, cols: cells[0]?.length ?? 0 }, cells);
+    this.revealIncorrect = false;
+    this.activeCell = null;
+
+    if (this.gridElement) {
+      this.renderGrid(this.gridElement);
+    }
+
+    this.onChange?.({ kind: 'assist', row: -1, col: -1 });
+    return true;
+  }
+
+  showCell(_row: number, _col: number): boolean {
+    if (!this.board) return false;
+
+    const active = this.activeCell;
+    const row = active?.row ?? _row;
+    const col = active?.col ?? _col;
+    const cell = this.getBinaryCells()?.[row]?.[col];
+    const solution = cell?.solution;
+
+    if (!cell || cell.isInitial || typeof solution !== 'string') {
+      return false;
+    }
+
+    if (this.revealIncorrect) {
+      this.hideIncorrectCells();
+    }
+
+    const changed = this.board.setCell({ row, col }, solution, 'show box');
+    this.activeCell = { row, col };
+
+    if (changed && this.gridElement) {
+      this.renderGrid(this.gridElement);
+    }
+
+    if (changed) {
+      this.onChange?.({ kind: 'assist', row, col });
+    }
+
+    return changed;
+  }
+
+  showSolution(): boolean {
+    if (!this.board) return false;
+
+    const cells = this.getBinaryCells();
+    if (!cells) return false;
+
+    const changes: Array<{ coord: { row: number; col: number }; value: BinaryValue }> = [];
+
+    for (let row = 0; row < cells.length; row++) {
+      for (let col = 0; col < (cells[0]?.length ?? 0); col++) {
+        const cell = cells[row]?.[col];
+        const solution = cell?.solution;
+        if (!cell || cell.isInitial || cell.value === solution || typeof solution !== 'string') {
+          continue;
+        }
+
+        changes.push({ coord: { row, col }, value: solution });
+      }
+    }
+
+    if (changes.length === 0) {
+      return false;
+    }
+
+    if (this.revealIncorrect) {
+      this.hideIncorrectCells();
+    }
+
+    const changed = this.board.setCells(changes, 'show solution');
+    if (changed && this.gridElement) {
+      this.renderGrid(this.gridElement);
+    }
+
+    if (changed) {
+      this.onChange?.({ kind: 'assist', row: -1, col: -1 });
+    }
+
+    return changed;
+  }
+
+  private hideIncorrectCells(): void {
+    this.revealIncorrect = false;
+    if (this.gridElement) {
+      this.renderGrid(this.gridElement);
+    }
+  }
+
+  private getBinaryCells(): BinaryCell[][] | null {
+    const state = this.board?.getState();
+    return state ? (state.cells as BinaryCell[][]) : null;
+  }
+
+  private getIncorrectCoords(): Array<{ row: number; col: number }> {
+    const cells = this.getBinaryCells();
+    if (!cells) {
+      return [];
+    }
+
+    const validation = this.getValidation();
+    return validation.conflicts
+      .map(({ coord }) => coord)
+      .filter(({ row, col }) => !cells[row]?.[col]?.isInitial);
+  }
+
+  private attachKeyboardNavigation(gridContainer: HTMLElement): void {
+    if (gridContainer.dataset.binaryNavAttached === 'true') {
+      return;
+    }
+
+    gridContainer.dataset.binaryNavAttached = 'true';
+
+    gridContainer.addEventListener('keydown', (e) => {
+      if (!(e.target instanceof HTMLInputElement)) return;
+
+      const currentRow = Number.parseInt(e.target.dataset.row ?? '0', 10);
+      const currentCol = Number.parseInt(e.target.dataset.col ?? '0', 10);
+
+      switch (e.key) {
+        case 'ArrowUp':
+          e.preventDefault();
+          if (this.revealIncorrect) {
+            this.hideIncorrectCells();
+          }
+          this.moveByDirection(currentRow, currentCol, -1, 0);
+          return;
+        case 'ArrowDown':
+          e.preventDefault();
+          if (this.revealIncorrect) {
+            this.hideIncorrectCells();
+          }
+          this.moveByDirection(currentRow, currentCol, 1, 0);
+          return;
+        case 'ArrowLeft':
+          e.preventDefault();
+          if (this.revealIncorrect) {
+            this.hideIncorrectCells();
+          }
+          this.moveByDirection(currentRow, currentCol, 0, -1);
+          return;
+        case 'ArrowRight':
+          e.preventDefault();
+          if (this.revealIncorrect) {
+            this.hideIncorrectCells();
+          }
+          this.moveByDirection(currentRow, currentCol, 0, 1);
+          return;
+        case 'Delete':
+          e.preventDefault();
+          if (!e.target.readOnly) {
+            this.setCell(currentRow, currentCol, '', { row: currentRow, col: currentCol });
+            this.setActiveCell(currentRow, currentCol, true);
+          }
+          return;
+        case 'Backspace': {
+          e.preventDefault();
+          if (e.target.value !== '') {
+            const previous = this.findNextEditableCell(currentRow, currentCol, 0, -1);
+            this.setCell(currentRow, currentCol, '', previous);
+            if (previous) {
+              this.focusCell(previous.row, previous.col);
+            }
+            return;
+          }
+
+          const previous = this.findNextEditableCell(currentRow, currentCol, 0, -1);
+          if (!previous) return;
+
+          this.setCell(previous.row, previous.col, '');
+          this.focusCell(previous.row, previous.col);
+          return;
+        }
+        default:
+          return;
+      }
+    });
+  }
+
+  private moveByDirection(row: number, col: number, rowStep: number, colStep: number): void {
+    const next = this.findNextEditableCell(row, col, rowStep, colStep);
+    if (!next) return;
+    this.setActiveCell(next.row, next.col, true);
+  }
+
+  private findNextEditableCell(
+    row: number,
+    col: number,
+    rowStep: number,
+    colStep: number,
+  ): { row: number; col: number } | null {
+    const cells = this.getBinaryCells();
+    const dimensions = this.board?.getDimensions();
+    if (!cells || !dimensions) return null;
+
+    let nextRow = row;
+    let nextCol = col;
+    for (let step = 1; step < Math.max(dimensions.rows, dimensions.cols); step++) {
+      nextRow = (nextRow + rowStep + dimensions.rows) % dimensions.rows;
+      nextCol = (nextCol + colStep + dimensions.cols) % dimensions.cols;
+      const cell = cells[nextRow]?.[nextCol];
+      if (cell && !cell.isInitial) {
+        return { row: nextRow, col: nextCol };
+      }
+    }
+
+    return null;
+  }
+
+  private focusCell(row: number, col: number): void {
+    if (!this.gridElement) return;
+
+    const input = this.gridElement.querySelector(
+      `input[data-row="${row}"][data-col="${col}"]`,
+    ) as HTMLInputElement | null;
+
+    if (input) {
+      requestAnimationFrame(() => input.focus());
+    }
+  }
+
+  private refreshActiveHighlights(): void {
+    if (!this.gridElement) return;
+
+    const cells = this.gridElement.querySelectorAll<HTMLElement>('.tp-binary-cell');
+    for (const element of cells) {
+      element.classList.remove('current-line', 'current-cell');
+    }
+
+    if (!this.activeCell) return;
+
+    for (const cell of this.getHighlightedCells()) {
+      const td = this.gridElement.querySelector(
+        `input[data-row="${cell.row}"][data-col="${cell.col}"]`,
+      )?.closest('.tp-binary-cell') as HTMLElement | null;
+      if (td) {
+        td.classList.add('current-line');
+      }
+    }
+
+    const active = this.gridElement.querySelector(
+      `input[data-row="${this.activeCell.row}"][data-col="${this.activeCell.col}"]`,
+    )?.closest('.tp-binary-cell') as HTMLElement | null;
+    if (active) {
+      active.classList.add('current-cell');
+    }
+  }
+
+  private isHighlightedCell(row: number, col: number): boolean {
+    return this.getHighlightedCells().some((cell) => cell.row === row && cell.col === col);
+  }
+
+  private getHighlightedCells(): Array<{ row: number; col: number }> {
+    const active = this.activeCell;
+    const dimensions = this.board?.getDimensions();
+    if (!active || !dimensions) {
+      return [];
+    }
+
+    const result: Array<{ row: number; col: number }> = [];
+    const seen = new Set<string>();
+    for (let row = 0; row < dimensions.rows; row++) {
+      const key = `${row}:${active.col}`;
+      if (!seen.has(key)) {
+        result.push({ row, col: active.col });
+        seen.add(key);
+      }
+    }
+
+    for (let col = 0; col < dimensions.cols; col++) {
+      const key = `${active.row}:${col}`;
+      if (!seen.has(key)) {
+        result.push({ row: active.row, col });
+        seen.add(key);
+      }
+    }
+
+    return result;
+  }
+
+  private restoreActiveCellFocus(): void {
+    if (this.suppressRestoreFocusOnce) {
+      this.suppressRestoreFocusOnce = false;
+      return;
+    }
+
+    if (!this.gridElement || !this.activeCell) return;
+    this.focusCell(this.activeCell.row, this.activeCell.col);
+  }
+}

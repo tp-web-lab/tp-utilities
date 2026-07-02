@@ -1,0 +1,181 @@
+// xy-graph-sampler.ts
+
+import { evaluateMathExpression } from "./safe-math.js";
+import type {
+  Point,
+  XYFunctionGraph,
+  XYGraphDiagram,
+  XYParametricGraph,
+  XYPolarGraph,
+} from "./xy-graph.types.js";
+
+/**
+ * Sampled curve ready to be rendered as an SVG path.
+ */
+export interface SampledCurve {
+  /**
+   * Human-readable curve label.
+   */
+  label: string;
+
+  /**
+   * Human-readable mathematical expression associated with the curve.
+   */
+  expression: string;
+
+  /**
+   * Sampled Cartesian points.
+   */
+  points: Point[];
+}
+
+/**
+ * Linearly interpolates a value between two bounds.
+ *
+ * @param min - Minimum value.
+ * @param max - Maximum value.
+ * @param index - Current sample index.
+ * @param count - Total number of samples.
+ * @returns Interpolated value.
+ */
+function interpolate(
+  min: number,
+  max: number,
+  index: number,
+  count: number,
+): number {
+  if (count <= 1) {
+    return min;
+  }
+
+  return min + ((max - min) * index) / (count - 1);
+}
+
+/**
+ * Samples one or more Cartesian functions y = f(x).
+ *
+ * @param diagram - Parsed Cartesian function graph.
+ * @returns Sampled curves.
+ */
+function sampleFunctionGraph(diagram: XYFunctionGraph): SampledCurve[] {
+  return diagram.functions.map(({ label, expression }) => {
+    const points: Point[] = [];
+
+    for (let index = 0; index < diagram.samples; index += 1) {
+      const x = interpolate(
+        diagram.xAxis[0],
+        diagram.xAxis[1],
+        index,
+        diagram.samples,
+      );
+
+      try {
+        const y = evaluateMathExpression(expression, { x });
+
+        if (Number.isFinite(y)) {
+          points.push({ x, y });
+        }
+      } catch {
+        // Invalid point ignored.
+      }
+    }
+
+    return { label, expression, points };
+  });
+}
+
+/**
+ * Samples one or more parametric curves.
+ *
+ * The internal parameter is named `t`.
+ *
+ * @param diagram - Parsed parametric graph.
+ * @returns Sampled curves.
+ */
+function sampleParametricGraph(diagram: XYParametricGraph): SampledCurve[] {
+  return diagram.functions.map(({ label, xExpression, yExpression }) => {
+    const points: Point[] = [];
+    const expression = `{ x = ${xExpression}; y = ${yExpression} }`;
+
+    for (let index = 0; index < diagram.samples; index += 1) {
+      const t = interpolate(
+        diagram.tAxis[0],
+        diagram.tAxis[1],
+        index,
+        diagram.samples,
+      );
+
+      try {
+        const x = evaluateMathExpression(xExpression, { t });
+        const y = evaluateMathExpression(yExpression, { t });
+
+        if (Number.isFinite(x) && Number.isFinite(y)) {
+          points.push({ x, y });
+        }
+      } catch {
+        // Invalid point ignored.
+      }
+    }
+
+    return { label, expression, points };
+  });
+}
+
+/**
+ * Samples one or more polar curves.
+ *
+ * The polar angle is internally represented by the variable `t`.
+ *
+ * @param diagram - Parsed polar graph.
+ * @returns Sampled curves converted to Cartesian points.
+ */
+function samplePolarGraph(diagram: XYPolarGraph): SampledCurve[] {
+  return diagram.functions.map(({ label, expression }) => {
+    const points: Point[] = [];
+
+    for (let index = 0; index < diagram.samples; index += 1) {
+      const t = interpolate(
+        diagram.thetaAxis[0],
+        diagram.thetaAxis[1],
+        index,
+        diagram.samples,
+      );
+
+      try {
+        const r = evaluateMathExpression(expression, { t });
+        const x = r * Math.cos(t);
+        const y = r * Math.sin(t);
+
+        if (Number.isFinite(x) && Number.isFinite(y)) {
+          points.push({ x, y });
+        }
+      } catch {
+        // Invalid point ignored.
+      }
+    }
+
+    return { label, expression, points };
+  });
+}
+
+/**
+ * Samples an XY graph diagram according to its graph kind.
+ *
+ * @param diagram - Parsed graph diagram.
+ * @returns Sampled curves.
+ */
+export function sampleXYGraph(diagram: XYGraphDiagram): SampledCurve[] {
+  if (diagram.kind === "xyFunctionGraph") {
+    return sampleFunctionGraph(diagram);
+  }
+
+  if (diagram.kind === "xyParametricGraph") {
+    return sampleParametricGraph(diagram);
+  }
+
+  if (diagram.kind === "xyPolarGraph") {
+    return samplePolarGraph(diagram);
+  }
+
+  return [];
+}
