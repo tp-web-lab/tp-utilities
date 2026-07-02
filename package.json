@@ -1,5 +1,5 @@
 {
-  "name": "tp-utilities",
+  "name": "@tp/tp-utilities",
   "version": "0.0.1",
   "description": "Shared utilities library for tp-markdown and tp-components",
   "type": "module",
