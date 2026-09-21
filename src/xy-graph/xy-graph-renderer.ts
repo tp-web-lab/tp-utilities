@@ -1,7 +1,7 @@
 // xy-graph-renderer.ts
 
-import type { SampledCurve } from "./xy-graph-sampler.js";
 import type { XYGraphDiagram } from "./xy-graph.types.js";
+import type { SampledCurve } from "./xy-graph-sampler.js";
 
 const SVG_SIZE = 900;
 
@@ -18,10 +18,10 @@ const PLOT_LEFT = (SVG_SIZE - PLOT_SIZE) / 2;
  * Plot area boundaries.
  */
 const PLOT = {
-  left: PLOT_LEFT,
-  top: TOP_MARGIN,
-  right: PLOT_LEFT + PLOT_SIZE,
-  bottom: TOP_MARGIN + PLOT_SIZE,
+	left: PLOT_LEFT,
+	top: TOP_MARGIN,
+	right: PLOT_LEFT + PLOT_SIZE,
+	bottom: TOP_MARGIN + PLOT_SIZE,
 } as const;
 
 /**
@@ -30,20 +30,20 @@ const PLOT = {
  * The legend is placed below the plot to keep formulas readable.
  */
 const LEGEND = {
-  x: PLOT.left,
-  y: PLOT.bottom + 70,
-  lineHeight: 16,
-  itemGap: 8,
-  maxCharsPerLine: 100,
+	x: PLOT.left,
+	y: PLOT.bottom + 70,
+	lineHeight: 16,
+	itemGap: 8,
+	maxCharsPerLine: 100,
 } as const;
 
 /**
  * Characteristic point rendering layout.
  */
 const POINT = {
-  radius: 4,
-  labelDx: 8,
-  labelDy: -8,
+	radius: 4,
+	labelDx: 8,
+	labelDy: -8,
 } as const;
 
 /**
@@ -58,11 +58,11 @@ const TICK_COUNT = 9;
  * @returns HTML-safe text.
  */
 function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+	return value
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;");
 }
 
 /**
@@ -72,11 +72,11 @@ function escapeHtml(value: string): string {
  * @returns Short readable tick label.
  */
 function formatTick(value: number): string {
-  if (Math.abs(value) < 1e-10) {
-    return "0";
-  }
+	if (Math.abs(value) < 1e-10) {
+		return "0";
+	}
 
-  return Number(value.toFixed(2)).toString();
+	return Number(value.toFixed(2)).toString();
 }
 
 /**
@@ -88,13 +88,13 @@ function formatTick(value: number): string {
  * @returns Tick values.
  */
 function createTicks(min: number, max: number, count = TICK_COUNT): number[] {
-  if (count < 2) {
-    return [min];
-  }
+	if (count < 2) {
+		return [min];
+	}
 
-  return Array.from({ length: count }, (_, index) => {
-    return min + ((max - min) * index) / (count - 1);
-  });
+	return Array.from({ length: count }, (_, index) => {
+		return min + ((max - min) * index) / (count - 1);
+	});
 }
 
 /**
@@ -104,7 +104,7 @@ function createTicks(min: number, max: number, count = TICK_COUNT): number[] {
  * @returns X-axis tick values.
  */
 function getXTicks(diagram: XYGraphDiagram): number[] {
-  return diagram.xTicks ?? createTicks(diagram.xAxis[0], diagram.xAxis[1]);
+	return diagram.xTicks ?? createTicks(diagram.xAxis[0], diagram.xAxis[1]);
 }
 
 /**
@@ -114,7 +114,7 @@ function getXTicks(diagram: XYGraphDiagram): number[] {
  * @returns Y-axis tick values.
  */
 function getYTicks(diagram: XYGraphDiagram): number[] {
-  return diagram.yTicks ?? createTicks(diagram.yAxis[0], diagram.yAxis[1]);
+	return diagram.yTicks ?? createTicks(diagram.yAxis[0], diagram.yAxis[1]);
 }
 
 /**
@@ -125,9 +125,9 @@ function getYTicks(diagram: XYGraphDiagram): number[] {
  * @returns SVG x coordinate.
  */
 function toSvgX(x: number, diagram: XYGraphDiagram): number {
-  const [min, max] = diagram.xAxis;
+	const [min, max] = diagram.xAxis;
 
-  return PLOT.left + ((x - min) / (max - min)) * (PLOT.right - PLOT.left);
+	return PLOT.left + ((x - min) / (max - min)) * (PLOT.right - PLOT.left);
 }
 
 /**
@@ -140,9 +140,9 @@ function toSvgX(x: number, diagram: XYGraphDiagram): number {
  * @returns SVG y coordinate.
  */
 function toSvgY(y: number, diagram: XYGraphDiagram): number {
-  const [min, max] = diagram.yAxis;
+	const [min, max] = diagram.yAxis;
 
-  return PLOT.bottom - ((y - min) / (max - min)) * (PLOT.bottom - PLOT.top);
+	return PLOT.bottom - ((y - min) / (max - min)) * (PLOT.bottom - PLOT.top);
 }
 
 /**
@@ -153,18 +153,18 @@ function toSvgY(y: number, diagram: XYGraphDiagram): number {
  * @returns Whether the point is visible in the plot area.
  */
 function isPointInsidePlot(
-  point: {
-    x: number;
-    y: number;
-  },
-  diagram: XYGraphDiagram,
+	point: {
+		x: number;
+		y: number;
+	},
+	diagram: XYGraphDiagram,
 ): boolean {
-  return (
-    point.x >= diagram.xAxis[0] &&
-    point.x <= diagram.xAxis[1] &&
-    point.y >= diagram.yAxis[0] &&
-    point.y <= diagram.yAxis[1]
-  );
+	return (
+		point.x >= diagram.xAxis[0] &&
+		point.x <= diagram.xAxis[1] &&
+		point.y >= diagram.yAxis[0] &&
+		point.y <= diagram.yAxis[1]
+	);
 }
 
 /**
@@ -175,18 +175,18 @@ function isPointInsidePlot(
  * @returns Human-readable equation.
  */
 function getCurveEquation(
-  diagram: XYGraphDiagram,
-  curve: SampledCurve,
+	diagram: XYGraphDiagram,
+	curve: SampledCurve,
 ): string {
-  if (diagram.kind === "xyPolarGraph") {
-    return `r = ${curve.expression}`;
-  }
+	if (diagram.kind === "xyPolarGraph") {
+		return `r = ${curve.expression}`;
+	}
 
-  if (diagram.kind === "xyParametricGraph") {
-    return curve.expression;
-  }
+	if (diagram.kind === "xyParametricGraph") {
+		return curve.expression;
+	}
 
-  return `y = ${curve.expression}`;
+	return `y = ${curve.expression}`;
 }
 
 /**
@@ -203,13 +203,13 @@ function getCurveEquation(
  * @returns Legend label.
  */
 function getLegendLabel(diagram: XYGraphDiagram, curve: SampledCurve): string {
-  const equation = getCurveEquation(diagram, curve);
+	const equation = getCurveEquation(diagram, curve);
 
-  if (curve.label === curve.expression || curve.label === equation) {
-    return equation;
-  }
+	if (curve.label === curve.expression || curve.label === equation) {
+		return equation;
+	}
 
-  return `${curve.label} : ${equation}`;
+	return `${curve.label} : ${equation}`;
 }
 
 /**
@@ -221,57 +221,53 @@ function getLegendLabel(diagram: XYGraphDiagram, curve: SampledCurve): string {
  * @returns Wrapped legend lines.
  */
 function wrapLegendLabel(label: string): string[] {
-  if (label.length <= LEGEND.maxCharsPerLine) {
-    return [label];
-  }
+	if (label.length <= LEGEND.maxCharsPerLine) {
+		return [label];
+	}
 
-  const normalized = label
-    .replaceAll("; ", ";|")
-    .replaceAll(", ", ",|")
-    .replaceAll(" }", "|}")
-    .replaceAll(" [", "|[")
-    .replaceAll(" y=", "|y=")
-    .replaceAll(" r=", "|r=")
-    .replaceAll(" : ", " : |");
+	const normalized = label
+		.replaceAll("; ", ";|")
+		.replaceAll(", ", ",|")
+		.replaceAll(" }", "|}")
+		.replaceAll(" [", "|[")
+		.replaceAll(" y=", "|y=")
+		.replaceAll(" r=", "|r=")
+		.replaceAll(" : ", " : |");
 
-  const parts = normalized.split("|").filter((part) => part.length > 0);
-  const lines: string[] = [];
+	const parts = normalized.split("|").filter((part) => part.length > 0);
+	const lines: string[] = [];
 
-  let currentLine = "";
+	let currentLine = "";
 
-  for (const part of parts) {
-    const candidate =
-      currentLine.length === 0 ? part : `${currentLine} ${part}`;
+	for (const part of parts) {
+		const candidate =
+			currentLine.length === 0 ? part : `${currentLine} ${part}`;
 
-    if (candidate.length > LEGEND.maxCharsPerLine && currentLine.length > 0) {
-      lines.push(currentLine);
-      currentLine = part;
-    } else {
-      currentLine = candidate;
-    }
-  }
+		if (candidate.length > LEGEND.maxCharsPerLine && currentLine.length > 0) {
+			lines.push(currentLine);
+			currentLine = part;
+		} else {
+			currentLine = candidate;
+		}
+	}
 
-  if (currentLine.length > 0) {
-    lines.push(currentLine);
-  }
+	if (currentLine.length > 0) {
+		lines.push(currentLine);
+	}
 
-  return lines.flatMap((line) => {
-    if (line.length <= LEGEND.maxCharsPerLine) {
-      return [line];
-    }
+	return lines.flatMap((line) => {
+		if (line.length <= LEGEND.maxCharsPerLine) {
+			return [line];
+		}
 
-    const chunks: string[] = [];
+		const chunks: string[] = [];
 
-    for (
-      let index = 0;
-      index < line.length;
-      index += LEGEND.maxCharsPerLine
-    ) {
-      chunks.push(line.slice(index, index + LEGEND.maxCharsPerLine));
-    }
+		for (let index = 0; index < line.length; index += LEGEND.maxCharsPerLine) {
+			chunks.push(line.slice(index, index + LEGEND.maxCharsPerLine));
+		}
 
-    return chunks;
-  });
+		return chunks;
+	});
 }
 
 /**
@@ -284,15 +280,15 @@ function wrapLegendLabel(label: string): string[] {
  * @returns SVG path data.
  */
 function curveToPath(curve: SampledCurve, diagram: XYGraphDiagram): string {
-  return curve.points
-    .filter((point) => isPointInsidePlot(point, diagram))
-    .map((point, index) => {
-      const x = toSvgX(point.x, diagram);
-      const y = toSvgY(point.y, diagram);
+	return curve.points
+		.filter((point) => isPointInsidePlot(point, diagram))
+		.map((point, index) => {
+			const x = toSvgX(point.x, diagram);
+			const y = toSvgY(point.y, diagram);
 
-      return `${index === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`;
-    })
-    .join(" ");
+			return `${index === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`;
+		})
+		.join(" ");
 }
 
 /**
@@ -302,19 +298,27 @@ function curveToPath(curve: SampledCurve, diagram: XYGraphDiagram): string {
  * @returns SVG markup.
  */
 function renderXTicks(diagram: XYGraphDiagram): string {
-  return getXTicks(diagram)
-    .map((value) => {
-      const x = toSvgX(value, diagram);
+	const axisY =
+		diagram.xAxisAt === undefined
+			? PLOT.bottom
+			: toSvgY(diagram.xAxisAt, diagram);
+	const grid = diagram.grid ?? "both";
+	return getXTicks(diagram)
+		.map((value) => {
+			const x = toSvgX(value, diagram);
 
-      return `
+			return `
         <g>
           <line
             x1="${x}"
-            y1="${PLOT.bottom}"
+            y1="${axisY}"
             x2="${x}"
-            y2="${PLOT.bottom + 6}"
+            y2="${axisY + 6}"
             stroke="#666"
           />
+          ${
+						grid === "both" || grid === "vertical"
+							? `
           <line
             x1="${x}"
             y1="${PLOT.top}"
@@ -322,16 +326,19 @@ function renderXTicks(diagram: XYGraphDiagram): string {
             y2="${PLOT.bottom}"
             stroke="#eee"
           />
+          `
+							: ""
+					}
           <text
             x="${x}"
-            y="${PLOT.bottom + 22}"
+            y="${axisY + 22}"
             text-anchor="middle"
             font-size="11"
           >${formatTick(value)}</text>
         </g>
       `;
-    })
-    .join("");
+		})
+		.join("");
 }
 
 /**
@@ -341,19 +348,27 @@ function renderXTicks(diagram: XYGraphDiagram): string {
  * @returns SVG markup.
  */
 function renderYTicks(diagram: XYGraphDiagram): string {
-  return getYTicks(diagram)
-    .map((value) => {
-      const y = toSvgY(value, diagram);
+	const axisX =
+		diagram.yAxisAt === undefined
+			? PLOT.left
+			: toSvgX(diagram.yAxisAt, diagram);
+	const grid = diagram.grid ?? "both";
+	return getYTicks(diagram)
+		.map((value) => {
+			const y = toSvgY(value, diagram);
 
-      return `
+			return `
         <g>
           <line
-            x1="${PLOT.left - 6}"
+            x1="${axisX - 6}"
             y1="${y}"
-            x2="${PLOT.left}"
+            x2="${axisX}"
             y2="${y}"
             stroke="#666"
           />
+          ${
+						grid === "both" || grid === "horizontal"
+							? `
           <line
             x1="${PLOT.left}"
             y1="${y}"
@@ -361,16 +376,19 @@ function renderYTicks(diagram: XYGraphDiagram): string {
             y2="${y}"
             stroke="#eee"
           />
+          `
+							: ""
+					}
           <text
-            x="${PLOT.left - 10}"
+            x="${axisX - 10}"
             y="${y + 4}"
             text-anchor="end"
             font-size="11"
           >${formatTick(value)}</text>
         </g>
       `;
-    })
-    .join("");
+		})
+		.join("");
 }
 
 /**
@@ -382,17 +400,17 @@ function renderYTicks(diagram: XYGraphDiagram): string {
  * @returns SVG markup.
  */
 function renderPoints(diagram: XYGraphDiagram): string {
-  return (diagram.points ?? [])
-    .filter((point) => isPointInsidePlot(point, diagram))
-    .map((point) => {
-      const x = toSvgX(point.x, diagram);
-      const y = toSvgY(point.y, diagram);
-      const dx = point.dx ?? POINT.labelDx;
-      const dy = point.dy ?? POINT.labelDy;
-      const label = escapeHtml(point.label);
-      const coordinateLabel = `${point.label} (${formatTick(point.x)}, ${formatTick(point.y)})`;
+	return (diagram.points ?? [])
+		.filter((point) => isPointInsidePlot(point, diagram))
+		.map((point) => {
+			const x = toSvgX(point.x, diagram);
+			const y = toSvgY(point.y, diagram);
+			const dx = point.dx ?? POINT.labelDx;
+			const dy = point.dy ?? POINT.labelDy;
+			const label = escapeHtml(point.label);
+			const coordinateLabel = `${point.label} (${formatTick(point.x)}, ${formatTick(point.y)})`;
 
-      return `
+			return `
         <g class="tp-md-xy-graph-point-group">
           <title>${escapeHtml(coordinateLabel)}</title>
           <circle
@@ -409,8 +427,8 @@ function renderPoints(diagram: XYGraphDiagram): string {
           >${label}</text>
         </g>
       `;
-    })
-    .join("");
+		})
+		.join("");
 }
 /**
  * Computes the vertical offset for a legend item.
@@ -421,19 +439,19 @@ function renderPoints(diagram: XYGraphDiagram): string {
  * @returns Vertical offset in SVG user units.
  */
 function getLegendItemY(
-  diagram: XYGraphDiagram,
-  curves: SampledCurve[],
-  index: number,
+	diagram: XYGraphDiagram,
+	curves: SampledCurve[],
+	index: number,
 ): number {
-  let y: number = LEGEND.y;
+	let y: number = LEGEND.y;
 
-  for (const curve of curves.slice(0, index)) {
-    const label = getLegendLabel(diagram, curve);
-    const lineCount = wrapLegendLabel(label).length;
-    y += lineCount * LEGEND.lineHeight + LEGEND.itemGap;
-  }
+	for (const curve of curves.slice(0, index)) {
+		const label = getLegendLabel(diagram, curve);
+		const lineCount = wrapLegendLabel(label).length;
+		y += lineCount * LEGEND.lineHeight + LEGEND.itemGap;
+	}
 
-  return y;
+	return y;
 }
 
 /**
@@ -446,30 +464,27 @@ function getLegendItemY(
  * @param curves - Sampled curves.
  * @returns SVG markup.
  */
-function renderLegend(
-  diagram: XYGraphDiagram,
-  curves: SampledCurve[],
-): string {
-  return curves
-    .map((curve, index) => {
-      const y = getLegendItemY(diagram, curves, index);
-      const color = `hsl(${(index * 75) % 360} 70% 40%)`;
-      const legendLabel = getLegendLabel(diagram, curve);
-      const lines = wrapLegendLabel(legendLabel);
+function renderLegend(diagram: XYGraphDiagram, curves: SampledCurve[]): string {
+	return curves
+		.map((curve, index) => {
+			const y = getLegendItemY(diagram, curves, index);
+			const color = `hsl(${(index * 75) % 360} 70% 40%)`;
+			const legendLabel = getLegendLabel(diagram, curve);
+			const lines = wrapLegendLabel(legendLabel);
 
-      const text = lines
-        .map((line, lineIndex) => {
-          return `
+			const text = lines
+				.map((line, lineIndex) => {
+					return `
             <text
               x="${LEGEND.x + 42}"
               y="${y + 4 + lineIndex * LEGEND.lineHeight}"
               font-size="12"
             >${escapeHtml(line)}</text>
           `;
-        })
-        .join("");
+				})
+				.join("");
 
-      return `
+			return `
         <g>
           <title>${escapeHtml(legendLabel)}</title>
           <line
@@ -483,8 +498,8 @@ function renderLegend(
           ${text}
         </g>
       `;
-    })
-    .join("");
+		})
+		.join("");
 }
 
 /**
@@ -495,18 +510,35 @@ function renderLegend(
  * @returns SVG markup.
  */
 export function renderXYGraphSvg(
-  diagram: XYGraphDiagram,
-  curves: SampledCurve[],
+	diagram: XYGraphDiagram,
+	curves: SampledCurve[],
 ): string {
-  const x0 = toSvgX(0, diagram);
-  const y0 = toSvgY(0, diagram);
+	const horizontalAt = diagram.xAxisAt ?? 0;
+	const verticalAt = diagram.yAxisAt ?? 0;
+	for (const [position, range] of [
+		[diagram.xAxisAt, diagram.yAxis],
+		[diagram.yAxisAt, diagram.xAxis],
+	] as const) {
+		if (
+			position !== undefined &&
+			(!Number.isFinite(position) ||
+				position < Math.min(...range) ||
+				position > Math.max(...range))
+		) {
+			throw new Error("Position d'axe hors du domaine du graphe");
+		}
+	}
+	const x0 = toSvgX(verticalAt, diagram);
+	const y0 = toSvgY(horizontalAt, diagram);
+	const tickX = diagram.yAxisAt === undefined ? PLOT.left : x0;
+	const tickY = diagram.xAxisAt === undefined ? PLOT.bottom : y0;
 
-  const paths = curves
-    .map((curve, index) => {
-      const path = curveToPath(curve, diagram);
-      const color = `hsl(${(index * 75) % 360} 70% 40%)`;
+	const paths = curves
+		.map((curve, index) => {
+			const path = curveToPath(curve, diagram);
+			const color = `hsl(${(index * 75) % 360} 70% 40%)`;
 
-      return `
+			return `
         <path
           d="${path}"
           fill="none"
@@ -514,14 +546,14 @@ export function renderXYGraphSvg(
           stroke-width="2"
         />
       `;
-    })
-    .join("");
+		})
+		.join("");
 
-  const AXIS_LABEL_MARGIN = 50;
-  const yAxisLabelX = PLOT.left - AXIS_LABEL_MARGIN;
-  const yAxisLabelY = (PLOT.top + PLOT.bottom) / 2;
+	const AXIS_LABEL_MARGIN = 50;
+	const yAxisLabelX = tickX - AXIS_LABEL_MARGIN;
+	const yAxisLabelY = (PLOT.top + PLOT.bottom) / 2;
 
-  return `
+	return `
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 ${SVG_SIZE} ${SVG_SIZE}"
@@ -530,10 +562,10 @@ export function renderXYGraphSvg(
       <rect width="100%" height="100%" fill="white" />
 
       ${
-        diagram.title
-          ? `<text x="${(PLOT.left + PLOT.right) / 2}" y="28" text-anchor="middle" font-size="36">${escapeHtml(diagram.title)}</text>`
-          : ""
-      }
+				diagram.title
+					? `<text x="${(PLOT.left + PLOT.right) / 2}" y="28" text-anchor="middle" font-size="36">${escapeHtml(diagram.title)}</text>`
+					: ""
+			}
 
       <rect
         x="${PLOT.left}"
@@ -548,36 +580,36 @@ export function renderXYGraphSvg(
       ${renderYTicks(diagram)}
 
       ${
-        diagram.yAxis[0] <= 0 && diagram.yAxis[1] >= 0
-          ? `<line x1="${PLOT.left}" y1="${y0}" x2="${PLOT.right}" y2="${y0}" stroke="#aaa" />`
-          : ""
-      }
+				diagram.yAxis[0] <= horizontalAt && diagram.yAxis[1] >= horizontalAt
+					? `<line x1="${PLOT.left}" y1="${y0}" x2="${PLOT.right}" y2="${y0}" stroke="#aaa" />`
+					: ""
+			}
 
       ${
-        diagram.xAxis[0] <= 0 && diagram.xAxis[1] >= 0
-          ? `<line x1="${x0}" y1="${PLOT.top}" x2="${x0}" y2="${PLOT.bottom}" stroke="#aaa" />`
-          : ""
-      }
+				diagram.xAxis[0] <= verticalAt && diagram.xAxis[1] >= verticalAt
+					? `<line x1="${x0}" y1="${PLOT.top}" x2="${x0}" y2="${PLOT.bottom}" stroke="#aaa" />`
+					: ""
+			}
 
       ${paths}
       ${renderPoints(diagram)}
 
       ${
-        diagram.legendX
-          ? `<text x="${(PLOT.left + PLOT.right) / 2}" y="${PLOT.bottom + 44}" text-anchor="middle">${escapeHtml(diagram.legendX)}</text>`
-          : ""
-      }
+				diagram.legendX
+					? `<text x="${(PLOT.left + PLOT.right) / 2}" y="${tickY + 44}" text-anchor="middle">${escapeHtml(diagram.legendX)}</text>`
+					: ""
+			}
 
       ${
-        diagram.legendY
-          ? `<text
+				diagram.legendY
+					? `<text
               x="${yAxisLabelX}"
               y="${yAxisLabelY}"
               transform="rotate(-90 ${yAxisLabelX} ${yAxisLabelY})"
               text-anchor="middle"
             >${escapeHtml(diagram.legendY)}</text>`
-          : ""
-      }
+					: ""
+			}
 
       ${renderLegend(diagram, curves)}
     </svg>

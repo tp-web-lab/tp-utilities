@@ -2,14 +2,15 @@
 
 import { evaluateMathExpression } from "./safe-math.js";
 import type {
-  AxisRange,
-  LabeledExpression,
-  LabeledParametricExpression,
-  XYFunctionGraph,
-  XYGraphDiagram,
-  XYParametricGraph,
-  XYPoint,
-  XYPolarGraph,
+	AxisRange,
+	LabeledExpression,
+	LabeledParametricExpression,
+	XYFunctionGraph,
+	XYGraphBase,
+	XYGraphDiagram,
+	XYParametricGraph,
+	XYPoint,
+	XYPolarGraph,
 } from "./xy-graph.types";
 
 /**
@@ -21,36 +22,36 @@ import type {
  * - `-PI, -PI/2, 0, PI/2, PI`
  */
 function splitTopLevelCommaList(content: string): string[] {
-  const items: string[] = [];
-  let current = "";
-  let parenthesisDepth = 0;
+	const items: string[] = [];
+	let current = "";
+	let parenthesisDepth = 0;
 
-  for (const character of content) {
-    if (character === "(") {
-      parenthesisDepth += 1;
-    } else if (character === ")") {
-      parenthesisDepth -= 1;
+	for (const character of content) {
+		if (character === "(") {
+			parenthesisDepth += 1;
+		} else if (character === ")") {
+			parenthesisDepth -= 1;
 
-      if (parenthesisDepth < 0) {
-        throw new Error(`Parenthèse fermante inattendue : ${content}`);
-      }
-    }
+			if (parenthesisDepth < 0) {
+				throw new Error(`Parenthèse fermante inattendue : ${content}`);
+			}
+		}
 
-    if (character === "," && parenthesisDepth === 0) {
-      items.push(current.trim());
-      current = "";
-    } else {
-      current += character;
-    }
-  }
+		if (character === "," && parenthesisDepth === 0) {
+			items.push(current.trim());
+			current = "";
+		} else {
+			current += character;
+		}
+	}
 
-  if (parenthesisDepth !== 0) {
-    throw new Error(`Parenthèse non fermée : ${content}`);
-  }
+	if (parenthesisDepth !== 0) {
+		throw new Error(`Parenthèse non fermée : ${content}`);
+	}
 
-  items.push(current.trim());
+	items.push(current.trim());
 
-  return items;
+	return items;
 }
 
 /**
@@ -65,11 +66,11 @@ function splitTopLevelCommaList(content: string): string[] {
  * - `sqrt(2)`
  */
 function parseScalar(value: string): number {
-  try {
-    return evaluateMathExpression(value, {});
-  } catch {
-    throw new Error(`Expression numérique invalide : ${value}`);
-  }
+	try {
+		return evaluateMathExpression(value, {});
+	} catch {
+		throw new Error(`Expression numérique invalide : ${value}`);
+	}
 }
 
 /**
@@ -81,25 +82,25 @@ function parseScalar(value: string): number {
  * - `[sqrt(2), 2*PI]`
  */
 function parseNumberList(value: string): number[] {
-  const match = value.match(/\[(.*)\]/);
+	const match = value.match(/\[(.*)\]/);
 
-  if (!match) {
-    throw new Error(`Liste numérique invalide : ${value}`);
-  }
+	if (!match) {
+		throw new Error(`Liste numérique invalide : ${value}`);
+	}
 
-  const content = getCapture(match, 1).trim();
+	const content = getCapture(match, 1).trim();
 
-  if (content.length === 0) {
-    throw new Error(`Liste numérique vide : ${value}`);
-  }
+	if (content.length === 0) {
+		throw new Error(`Liste numérique vide : ${value}`);
+	}
 
-  return splitTopLevelCommaList(content).map((item) => {
-    if (item.length === 0) {
-      throw new Error(`Expression numérique invalide : ${item}`);
-    }
+	return splitTopLevelCommaList(content).map((item) => {
+		if (item.length === 0) {
+			throw new Error(`Expression numérique invalide : ${item}`);
+		}
 
-    return parseScalar(item);
-  });
+		return parseScalar(item);
+	});
 }
 
 /**
@@ -111,27 +112,27 @@ function parseNumberList(value: string): number[] {
  * - `[-PI/2, PI/2]`
  */
 function parseRange(value: string): AxisRange {
-  const match = value.match(/\[(.*)\]/);
+	const match = value.match(/\[(.*)\]/);
 
-  if (!match) {
-    throw new Error(`Plage invalide : ${value}`);
-  }
+	if (!match) {
+		throw new Error(`Plage invalide : ${value}`);
+	}
 
-  const content = getCapture(match, 1).trim();
-  const items = splitTopLevelCommaList(content);
+	const content = getCapture(match, 1).trim();
+	const items = splitTopLevelCommaList(content);
 
-  if (items.length !== 2 || items.some((item) => item.length === 0)) {
-    throw new Error(`Plage invalide : ${value}`);
-  }
+	if (items.length !== 2 || items.some((item) => item.length === 0)) {
+		throw new Error(`Plage invalide : ${value}`);
+	}
 
-  const start = items[0];
-  const end = items[1];
+	const start = items[0];
+	const end = items[1];
 
-  if (start === undefined || end === undefined) {
-    throw new Error(`Plage invalide : ${value}`);
-  }
+	if (start === undefined || end === undefined) {
+		throw new Error(`Plage invalide : ${value}`);
+	}
 
-  return [parseScalar(start), parseScalar(end)];
+	return [parseScalar(start), parseScalar(end)];
 }
 
 /**
@@ -145,53 +146,59 @@ function parseRange(value: string): AxisRange {
  * @returns Point entry strings without their surrounding brackets.
  */
 function splitPointEntries(content: string): string[] {
-  const entries: string[] = [];
-  let current = "";
-  let bracketDepth = 0;
+	const entries: string[] = [];
+	let current = "";
+	let bracketDepth = 0;
+	let quoted = false;
 
-  for (const character of content) {
-    if (character === "[") {
-      if (bracketDepth > 0) {
-        current += character;
-      }
+	for (const character of content) {
+		if (character === '"') quoted = !quoted;
+		if (quoted || character === '"') {
+			current += character;
+			continue;
+		}
+		if (character === "[") {
+			if (bracketDepth > 0) {
+				current += character;
+			}
 
-      bracketDepth += 1;
-      continue;
-    }
+			bracketDepth += 1;
+			continue;
+		}
 
-    if (character === "]") {
-      bracketDepth -= 1;
+		if (character === "]") {
+			bracketDepth -= 1;
 
-      if (bracketDepth < 0) {
-        throw new Error(`Crochet fermant inattendu : ${content}`);
-      }
+			if (bracketDepth < 0) {
+				throw new Error(`Crochet fermant inattendu : ${content}`);
+			}
 
-      if (bracketDepth === 0) {
-        entries.push(current.trim());
-        current = "";
-      } else {
-        current += character;
-      }
+			if (bracketDepth === 0) {
+				entries.push(current.trim());
+				current = "";
+			} else {
+				current += character;
+			}
 
-      continue;
-    }
+			continue;
+		}
 
-    if (bracketDepth === 0) {
-      if (character.trim().length === 0 || character === ",") {
-        continue;
-      }
+		if (bracketDepth === 0) {
+			if (character.trim().length === 0 || character === ",") {
+				continue;
+			}
 
-      throw new Error(`Liste de points invalide : ${content}`);
-    }
+			throw new Error(`Liste de points invalide : ${content}`);
+		}
 
-    current += character;
-  }
+		current += character;
+	}
 
-  if (bracketDepth !== 0) {
-    throw new Error(`Crochet non fermé : ${content}`);
-  }
+	if (bracketDepth !== 0) {
+		throw new Error(`Crochet non fermé : ${content}`);
+	}
 
-  return entries;
+	return entries;
 }
 
 /**
@@ -208,45 +215,45 @@ function splitPointEntries(content: string): string[] {
  * @returns Parsed point.
  */
 function parsePointEntry(entry: string): XYPoint {
-  const match = entry.match(/^\s*"([^"]+)"\s*,\s*(.*)\s*$/);
+	const match = entry.match(/^\s*"([^"]+)"\s*,\s*(.*)\s*$/);
 
-  if (!match) {
-    throw new Error(`Point invalide : [${entry}]`);
-  }
+	if (!match) {
+		throw new Error(`Point invalide : [${entry}]`);
+	}
 
-  const label = getCapture(match, 1);
-  const rest = getCapture(match, 2);
-  const values = splitTopLevelCommaList(rest);
+	const label = getCapture(match, 1);
+	const rest = getCapture(match, 2);
+	const values = splitTopLevelCommaList(rest);
 
-  if (values.length !== 2 && values.length !== 4) {
-    throw new Error(`Point invalide : [${entry}]`);
-  }
+	if (values.length !== 2 && values.length !== 4) {
+		throw new Error(`Point invalide : [${entry}]`);
+	}
 
-  if (values.some((value) => value.length === 0)) {
-    throw new Error(`Point invalide : [${entry}]`);
-  }
+	if (values.some((value) => value.length === 0)) {
+		throw new Error(`Point invalide : [${entry}]`);
+	}
 
-  const xExpression = values[0];
-  const yExpression = values[1];
-  const dxExpression = values[2];
-  const dyExpression = values[3];
+	const xExpression = values[0];
+	const yExpression = values[1];
+	const dxExpression = values[2];
+	const dyExpression = values[3];
 
-  if (xExpression === undefined || yExpression === undefined) {
-    throw new Error(`Point invalide : [${entry}]`);
-  }
+	if (xExpression === undefined || yExpression === undefined) {
+		throw new Error(`Point invalide : [${entry}]`);
+	}
 
-  const point: XYPoint = {
-    label,
-    x: parseScalar(xExpression),
-    y: parseScalar(yExpression),
-  };
+	const point: XYPoint = {
+		label,
+		x: parseScalar(xExpression),
+		y: parseScalar(yExpression),
+	};
 
-  if (dxExpression !== undefined && dyExpression !== undefined) {
-    point.dx = parseScalar(dxExpression);
-    point.dy = parseScalar(dyExpression);
-  }
+	if (dxExpression !== undefined && dyExpression !== undefined) {
+		point.dx = parseScalar(dxExpression);
+		point.dy = parseScalar(dyExpression);
+	}
 
-  return point;
+	return point;
 }
 
 /**
@@ -261,35 +268,35 @@ function parsePointEntry(entry: string): XYPoint {
  * - `points [["C", sqrt(2), -sqrt(2), 8, -8]]`
  */
 function parsePointList(line: string): XYPoint[] {
-  const match = line.match(/\[(.*)\]/);
+	const match = line.match(/\[(.*)\]/);
 
-  if (!match) {
-    throw new Error(`Liste de points invalide : ${line}`);
-  }
+	if (!match) {
+		throw new Error(`Liste de points invalide : ${line}`);
+	}
 
-  const content = getCapture(match, 1).trim();
+	const content = getCapture(match, 1).trim();
 
-  if (content.length === 0) {
-    return [];
-  }
+	if (content.length === 0) {
+		return [];
+	}
 
-  const entries = splitPointEntries(content);
+	const entries = splitPointEntries(content);
 
-  if (entries.length === 0) {
-    throw new Error(`Liste de points invalide : ${line}`);
-  }
+	if (entries.length === 0) {
+		throw new Error(`Liste de points invalide : ${line}`);
+	}
 
-  return entries.map(parsePointEntry);
+	return entries.map(parsePointEntry);
 }
 
-function getCapture(match: RegExpMatchArray, index: number): string {
-  const value = match[index];
+function getCapture(match: readonly string[], index: number): string {
+	const value = match[index];
 
-  if (value === undefined) {
-    throw new Error(`Capture manquante à l'index ${index}`);
-  }
+	if (value === undefined) {
+		throw new Error(`Capture manquante à l'index ${index}`);
+	}
 
-  return value;
+	return value;
 }
 
 /**
@@ -299,96 +306,91 @@ function getCapture(match: RegExpMatchArray, index: number): string {
  * - `title "My title"`
  */
 function parseQuotedValue(line: string): string {
-  const match = line.match(/"([^"]*)"/);
+	const match = line.match(/"([^"]*)"/);
 
-  if (!match) {
-    throw new Error(`Chaîne invalide : ${line}`);
-  }
+	if (!match) {
+		throw new Error(`Chaîne invalide : ${line}`);
+	}
 
-  return getCapture(match, 1);
+	return getCapture(match, 1);
 }
 
-/**
- * Parses a function list for Cartesian and polar graphs.
- *
- * Supported examples:
- * - `functions ["sin(x)", "cos(x)"]`
- * - `functions [["sine", "sin(x)"], ["cosine", "cos(x)"]]`
- */
+/** Reads quoted expressions and an optional final sampling interval. */
+function parseFunctionEntry(entry: string): {
+	values: string[];
+	range?: AxisRange;
+} {
+	const values: string[] = [];
+	let rest = entry.trim();
+	while (rest.startsWith('"')) {
+		const match = rest.match(/^"([^"]+)"\s*(?:,\s*|$)/);
+		if (!match) throw new Error(`Fonction invalide : [${entry}]`);
+		values.push(getCapture(match, 1));
+		rest = rest.slice(match[0].length).trim();
+		if (match[0].trim().endsWith(",") && rest.length === 0) {
+			throw new Error(`Fonction invalide : [${entry}]`);
+		}
+	}
+	if (rest.length === 0) return { values };
+	if (!/^\[[^[\]]*\]$/.test(rest)) {
+		throw new Error(`Intervalle de fonction invalide : ${rest}`);
+	}
+	const range = parseRange(rest);
+	if (!range.every(Number.isFinite) || range[0] >= range[1]) {
+		throw new Error(`Intervalle de fonction invalide : ${rest}`);
+	}
+	return { values, range };
+}
+
+/** Parses legacy expressions and labelled curves with optional [min, max]. */
 function parseFunctionList(line: string): LabeledExpression[] {
-  const labeledMatches = [
-    ...line.matchAll(/\[\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\]/g),
-  ];
-
-  if (/\bfunctions\s*\[\s*\[/.test(line) && labeledMatches.length > 0) {
-    return labeledMatches.map((match) => {
-      const label = getCapture(match, 1);
-      const expression = getCapture(match, 2);
-
-      return { label, expression };
-    });
-  }
-
-  const matches = [...line.matchAll(/"([^"]+)"/g)];
-
-  if (matches.length === 0) {
-    throw new Error(`Liste de fonctions invalide : ${line}`);
-  }
-
-  return matches.map((match) => {
-    const expression = getCapture(match, 1);
-
-    return {
-      label: expression,
-      expression,
-    };
-  });
+	const match = line.match(/^functions\s*\[([\s\S]*)\]$/);
+	if (!match) throw new Error(`Liste de fonctions invalide : ${line}`);
+	const content = getCapture(match, 1).trim();
+	if (content.startsWith("[")) {
+		return splitPointEntries(content).map((entry) => {
+			const { values, range } = parseFunctionEntry(entry);
+			if (values.length !== 2) {
+				throw new Error(`Fonction invalide : [${entry}]`);
+			}
+			return {
+				label: getCapture(values, 0),
+				expression: getCapture(values, 1),
+				...(range ? { range } : {}),
+			};
+		});
+	}
+	const { values, range } = parseFunctionEntry(content);
+	if (!values.length || range) {
+		throw new Error(`Liste de fonctions invalide : ${line}`);
+	}
+	return values.map((expression) => ({ label: expression, expression }));
 }
 
-/**
- * Parses a function list for parametric graphs.
- *
- * Supported examples:
- * - `functions [["cos(t)", "sin(t)"]]`
- * - `functions [["circle", "cos(t)", "sin(t)"]]`
- */
+/** Parses parametric curves with an optional final interval for t. */
 function parseParametricFunctionList(
-  line: string,
+	line: string,
 ): LabeledParametricExpression[] {
-  const labeledMatches = [
-    ...line.matchAll(
-      /\[\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\]/g,
-    ),
-  ];
-
-  if (labeledMatches.length > 0) {
-    return labeledMatches.map((match) => {
-      const label = getCapture(match, 1);
-      const xExpression = getCapture(match, 2);
-      const yExpression = getCapture(match, 3);
-
-      return { label, xExpression, yExpression };
-    });
-  }
-
-  const matches = [
-    ...line.matchAll(/\[\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\]/g),
-  ];
-
-  if (matches.length === 0) {
-    throw new Error(`Liste de fonctions paramétriques invalide : ${line}`);
-  }
-
-  return matches.map((match) => {
-    const xExpression = getCapture(match, 1);
-    const yExpression = getCapture(match, 2);
-
-    return {
-      label: `{ x=${xExpression}; y=${yExpression} }`,
-      xExpression,
-      yExpression,
-    };
-  });
+	const match = line.match(/^functions\s*\[([\s\S]*)\]$/);
+	if (!match)
+		throw new Error(`Liste de fonctions paramétriques invalide : ${line}`);
+	return splitPointEntries(getCapture(match, 1)).map((entry) => {
+		const { values, range } = parseFunctionEntry(entry);
+		if (values.length !== 2 && values.length !== 3) {
+			throw new Error(`Fonction paramétrique invalide : [${entry}]`);
+		}
+		const xExpression = getCapture(values, values.length - 2);
+		const yExpression = getCapture(values, values.length - 1);
+		return {
+			label:
+				values.length === 3
+					? getCapture(values, 0)
+					: `{ x=${xExpression}; y=${yExpression} }`,
+			xExpression,
+			yExpression,
+			...(range ? { range } : {}),
+		};
+	});
 }
 
 /**
@@ -402,142 +404,171 @@ function parseParametricFunctionList(
  * - `points`
  */
 function mergeMultilineBlocks(source: string): string[] {
-  const lines = source
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
+	const lines = source
+		.split("\n")
+		.map((line) => line.trim())
+		.filter((line) => line.length > 0);
 
-  const result: string[] = [];
-  let buffer: string[] = [];
-  let bracketDepth = 0;
+	const result: string[] = [];
+	let buffer: string[] = [];
+	let bracketDepth = 0;
 
-  for (const line of lines) {
-    const opens = [...line.matchAll(/\[/g)].length;
-    const closes = [...line.matchAll(/\]/g)].length;
+	for (const line of lines) {
+		const opens = [...line.matchAll(/\[/g)].length;
+		const closes = [...line.matchAll(/\]/g)].length;
 
-    if (
-      buffer.length > 0 ||
-      line.startsWith("functions") ||
-      line.startsWith("points")
-    ) {
-      buffer.push(line);
-      bracketDepth += opens - closes;
+		if (
+			buffer.length > 0 ||
+			line.startsWith("functions") ||
+			line.startsWith("points")
+		) {
+			buffer.push(line);
+			bracketDepth += opens - closes;
 
-      if (bracketDepth === 0) {
-        result.push(buffer.join(" "));
-        buffer = [];
-      }
+			if (bracketDepth === 0) {
+				result.push(buffer.join(" "));
+				buffer = [];
+			}
 
-      continue;
-    }
+			continue;
+		}
 
-    result.push(line);
-  }
+		result.push(line);
+	}
 
-  if (buffer.length > 0) {
-    throw new Error(`Bloc incomplet : ${buffer.join(" ")}`);
-  }
+	if (buffer.length > 0) {
+		throw new Error(`Bloc incomplet : ${buffer.join(" ")}`);
+	}
 
-  return result;
+	return result;
 }
 
 export function parseXYGraph(source: string): XYGraphDiagram {
-  const lines = mergeMultilineBlocks(source)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
+	const lines = mergeMultilineBlocks(source)
+		.map((line) => line.trim())
+		.filter((line) => line.length > 0);
 
-  const kind = lines[0];
+	const kind = lines[0];
 
-  const base = {
-    title: undefined as string | undefined,
-    legendX: undefined as string | undefined,
-    legendY: undefined as string | undefined,
-    xAxis: [-10, 10] as AxisRange,
-    yAxis: [-10, 10] as AxisRange,
-    xTicks: undefined as number[] | undefined,
-    yTicks: undefined as number[] | undefined,
-    points: [] as XYPoint[],
-    samples: 512,
-  };
+	const base: XYGraphBase = {
+		title: undefined as string | undefined,
+		legendX: undefined as string | undefined,
+		legendY: undefined as string | undefined,
+		xAxis: [-10, 10] as AxisRange,
+		yAxis: [-10, 10] as AxisRange,
+		xTicks: undefined as number[] | undefined,
+		yTicks: undefined as number[] | undefined,
+		points: [] as XYPoint[],
+		samples: 512,
+	};
 
-  let tAxis: AxisRange = [0, Math.PI * 2];
-  let thetaAxis: AxisRange = [0, Math.PI * 2];
-  let functions: LabeledExpression[] = [];
-  let parametricFunctions: LabeledParametricExpression[] = [];
+	let tAxis: AxisRange = [0, Math.PI * 2];
+	let thetaAxis: AxisRange = [0, Math.PI * 2];
+	let functions: LabeledExpression[] = [];
+	let parametricFunctions: LabeledParametricExpression[] = [];
 
-  for (const line of lines.slice(1)) {
-    if (line.startsWith("title")) {
-      base.title = parseQuotedValue(line);
-    } else if (line.startsWith("legend-x")) {
-      base.legendX = parseQuotedValue(line);
-    } else if (line.startsWith("legend-y")) {
-      base.legendY = parseQuotedValue(line);
-    } else if (line.startsWith("x-axis")) {
-      base.xAxis = parseRange(line);
-    } else if (line.startsWith("y-axis")) {
-      base.yAxis = parseRange(line);
-    } else if (line.startsWith("t-axis")) {
-      if (kind === "xyPolarGraph") {
-        thetaAxis = parseRange(line);
-      } else {
-        tAxis = parseRange(line);
-      }
-    } else if (line.startsWith("theta-axis")) {
-      thetaAxis = parseRange(line);
-    } else if (line.startsWith("samples")) {
-      base.samples = Number(line.replace("samples", "").trim());
-    } else if (line.startsWith("functions")) {
-      if (kind === "xyParametricGraph") {
-        parametricFunctions = parseParametricFunctionList(line);
-      } else {
-        functions = parseFunctionList(line);
-      }
-    } else if (line.startsWith("points")) {
-      base.points = parsePointList(line);
-    } else if (line.startsWith("x-ticks")) {
-      base.xTicks = parseNumberList(line);
-    } else if (line.startsWith("y-ticks")) {
-      base.yTicks = parseNumberList(line);
-    }
-  }
+	for (const line of lines.slice(1)) {
+		if (line.startsWith("title")) {
+			base.title = parseQuotedValue(line);
+		} else if (line.startsWith("legend-x")) {
+			base.legendX = parseQuotedValue(line);
+		} else if (line.startsWith("legend-y")) {
+			base.legendY = parseQuotedValue(line);
+		} else if (line.startsWith("grid")) {
+			const grid = line.slice("grid".length).trim();
+			if (
+				grid !== "both" &&
+				grid !== "horizontal" &&
+				grid !== "vertical" &&
+				grid !== "none"
+			) {
+				throw new Error(`Grille invalide : ${grid}`);
+			}
+			base.grid = grid;
+		} else if (line.startsWith("x-axis-at")) {
+			base.xAxisAt = parseScalar(line.slice("x-axis-at".length).trim());
+		} else if (line.startsWith("y-axis-at")) {
+			base.yAxisAt = parseScalar(line.slice("y-axis-at".length).trim());
+		} else if (line.startsWith("x-axis")) {
+			base.xAxis = parseRange(line);
+		} else if (line.startsWith("y-axis")) {
+			base.yAxis = parseRange(line);
+		} else if (line.startsWith("t-axis")) {
+			if (kind === "xyPolarGraph") {
+				thetaAxis = parseRange(line);
+			} else {
+				tAxis = parseRange(line);
+			}
+		} else if (line.startsWith("theta-axis")) {
+			thetaAxis = parseRange(line);
+		} else if (line.startsWith("samples")) {
+			base.samples = Number(line.replace("samples", "").trim());
+		} else if (line.startsWith("functions")) {
+			if (kind === "xyParametricGraph") {
+				parametricFunctions = parseParametricFunctionList(line);
+			} else {
+				functions = parseFunctionList(line);
+			}
+		} else if (line.startsWith("points")) {
+			base.points = parsePointList(line);
+		} else if (line.startsWith("x-ticks")) {
+			base.xTicks = parseNumberList(line);
+		} else if (line.startsWith("y-ticks")) {
+			base.yTicks = parseNumberList(line);
+		}
+	}
 
-  if (kind === "xyFunctionGraph" && functions.length === 0) {
-    throw new Error("Aucune fonction définie");
-  }
+	for (const [name, position, range] of [
+		["x-axis-at", base.xAxisAt, base.yAxis],
+		["y-axis-at", base.yAxisAt, base.xAxis],
+	] as const) {
+		if (
+			position !== undefined &&
+			(!Number.isFinite(position) ||
+				position < Math.min(...range) ||
+				position > Math.max(...range))
+		) {
+			throw new Error(`Position invalide pour ${name} : ${position}`);
+		}
+	}
 
-  if (kind === "xyParametricGraph" && parametricFunctions.length === 0) {
-    throw new Error("Aucune fonction paramétrique définie");
-  }
+	if (kind === "xyFunctionGraph" && functions.length === 0) {
+		throw new Error("Aucune fonction définie");
+	}
 
-  if (kind === "xyPolarGraph" && functions.length === 0) {
-    throw new Error("Aucune fonction polaire définie");
-  }
+	if (kind === "xyParametricGraph" && parametricFunctions.length === 0) {
+		throw new Error("Aucune fonction paramétrique définie");
+	}
 
-  if (kind === "xyFunctionGraph") {
-    return {
-      ...base,
-      kind,
-      functions,
-    } satisfies XYFunctionGraph;
-  }
+	if (kind === "xyPolarGraph" && functions.length === 0) {
+		throw new Error("Aucune fonction polaire définie");
+	}
 
-  if (kind === "xyParametricGraph") {
-    return {
-      ...base,
-      kind,
-      tAxis,
-      functions: parametricFunctions,
-    } satisfies XYParametricGraph;
-  }
+	if (kind === "xyFunctionGraph") {
+		return {
+			...base,
+			kind,
+			functions,
+		} satisfies XYFunctionGraph;
+	}
 
-  if (kind === "xyPolarGraph") {
-    return {
-      ...base,
-      kind,
-      thetaAxis,
-      functions,
-    } satisfies XYPolarGraph;
-  }
+	if (kind === "xyParametricGraph") {
+		return {
+			...base,
+			kind,
+			tAxis,
+			functions: parametricFunctions,
+		} satisfies XYParametricGraph;
+	}
 
-  throw new Error(`Type de graphe inconnu : ${kind}`);
+	if (kind === "xyPolarGraph") {
+		return {
+			...base,
+			kind,
+			thetaAxis,
+			functions,
+		} satisfies XYPolarGraph;
+	}
+
+	throw new Error(`Type de graphe inconnu : ${kind}`);
 }

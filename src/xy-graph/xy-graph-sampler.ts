@@ -2,31 +2,32 @@
 
 import { evaluateMathExpression } from "./safe-math.js";
 import type {
-  Point,
-  XYFunctionGraph,
-  XYGraphDiagram,
-  XYParametricGraph,
-  XYPolarGraph,
+	AxisRange,
+	Point,
+	XYFunctionGraph,
+	XYGraphDiagram,
+	XYParametricGraph,
+	XYPolarGraph,
 } from "./xy-graph.types.js";
 
 /**
  * Sampled curve ready to be rendered as an SVG path.
  */
 export interface SampledCurve {
-  /**
-   * Human-readable curve label.
-   */
-  label: string;
+	/**
+	 * Human-readable curve label.
+	 */
+	label: string;
 
-  /**
-   * Human-readable mathematical expression associated with the curve.
-   */
-  expression: string;
+	/**
+	 * Human-readable mathematical expression associated with the curve.
+	 */
+	expression: string;
 
-  /**
-   * Sampled Cartesian points.
-   */
-  points: Point[];
+	/**
+	 * Sampled Cartesian points.
+	 */
+	points: Point[];
 }
 
 /**
@@ -39,16 +40,32 @@ export interface SampledCurve {
  * @returns Interpolated value.
  */
 function interpolate(
-  min: number,
-  max: number,
-  index: number,
-  count: number,
+	min: number,
+	max: number,
+	index: number,
+	count: number,
 ): number {
-  if (count <= 1) {
-    return min;
-  }
+	if (count <= 1) {
+		return min;
+	}
 
-  return min + ((max - min) * index) / (count - 1);
+	return min + ((max - min) * index) / (count - 1);
+}
+
+/** Validates intervals supplied through the programmatic API as well as the parser. */
+function samplingRange(
+	range: AxisRange | undefined,
+	fallback: AxisRange,
+): AxisRange {
+	if (!range) return fallback;
+	if (
+		range.length !== 2 ||
+		!range.every(Number.isFinite) ||
+		range[0] >= range[1]
+	) {
+		throw new Error("Intervalle de fonction invalide");
+	}
+	return range;
 }
 
 /**
@@ -58,30 +75,33 @@ function interpolate(
  * @returns Sampled curves.
  */
 function sampleFunctionGraph(diagram: XYFunctionGraph): SampledCurve[] {
-  return diagram.functions.map(({ label, expression }) => {
-    const points: Point[] = [];
+	return diagram.functions.map(({ label, expression, range }) => {
+		const points: Point[] = [];
+		const interval = samplingRange(range, diagram.xAxis);
+		const start = range
+			? Math.max(interval[0], Math.min(...diagram.xAxis))
+			: interval[0];
+		const end = range
+			? Math.min(interval[1], Math.max(...diagram.xAxis))
+			: interval[1];
+		if (range && start > end) return { label, expression, points };
 
-    for (let index = 0; index < diagram.samples; index += 1) {
-      const x = interpolate(
-        diagram.xAxis[0],
-        diagram.xAxis[1],
-        index,
-        diagram.samples,
-      );
+		for (let index = 0; index < diagram.samples; index += 1) {
+			const x = interpolate(start, end, index, diagram.samples);
 
-      try {
-        const y = evaluateMathExpression(expression, { x });
+			try {
+				const y = evaluateMathExpression(expression, { x });
 
-        if (Number.isFinite(y)) {
-          points.push({ x, y });
-        }
-      } catch {
-        // Invalid point ignored.
-      }
-    }
+				if (Number.isFinite(y)) {
+					points.push({ x, y });
+				}
+			} catch {
+				// Invalid point ignored.
+			}
+		}
 
-    return { label, expression, points };
-  });
+		return { label, expression, points };
+	});
 }
 
 /**
@@ -93,32 +113,28 @@ function sampleFunctionGraph(diagram: XYFunctionGraph): SampledCurve[] {
  * @returns Sampled curves.
  */
 function sampleParametricGraph(diagram: XYParametricGraph): SampledCurve[] {
-  return diagram.functions.map(({ label, xExpression, yExpression }) => {
-    const points: Point[] = [];
-    const expression = `{ x = ${xExpression}; y = ${yExpression} }`;
+	return diagram.functions.map(({ label, xExpression, yExpression, range }) => {
+		const points: Point[] = [];
+		const expression = `{ x = ${xExpression}; y = ${yExpression} }`;
+		const interval = samplingRange(range, diagram.tAxis);
 
-    for (let index = 0; index < diagram.samples; index += 1) {
-      const t = interpolate(
-        diagram.tAxis[0],
-        diagram.tAxis[1],
-        index,
-        diagram.samples,
-      );
+		for (let index = 0; index < diagram.samples; index += 1) {
+			const t = interpolate(interval[0], interval[1], index, diagram.samples);
 
-      try {
-        const x = evaluateMathExpression(xExpression, { t });
-        const y = evaluateMathExpression(yExpression, { t });
+			try {
+				const x = evaluateMathExpression(xExpression, { t });
+				const y = evaluateMathExpression(yExpression, { t });
 
-        if (Number.isFinite(x) && Number.isFinite(y)) {
-          points.push({ x, y });
-        }
-      } catch {
-        // Invalid point ignored.
-      }
-    }
+				if (Number.isFinite(x) && Number.isFinite(y)) {
+					points.push({ x, y });
+				}
+			} catch {
+				// Invalid point ignored.
+			}
+		}
 
-    return { label, expression, points };
-  });
+		return { label, expression, points };
+	});
 }
 
 /**
@@ -130,32 +146,28 @@ function sampleParametricGraph(diagram: XYParametricGraph): SampledCurve[] {
  * @returns Sampled curves converted to Cartesian points.
  */
 function samplePolarGraph(diagram: XYPolarGraph): SampledCurve[] {
-  return diagram.functions.map(({ label, expression }) => {
-    const points: Point[] = [];
+	return diagram.functions.map(({ label, expression, range }) => {
+		const points: Point[] = [];
+		const interval = samplingRange(range, diagram.thetaAxis);
 
-    for (let index = 0; index < diagram.samples; index += 1) {
-      const t = interpolate(
-        diagram.thetaAxis[0],
-        diagram.thetaAxis[1],
-        index,
-        diagram.samples,
-      );
+		for (let index = 0; index < diagram.samples; index += 1) {
+			const t = interpolate(interval[0], interval[1], index, diagram.samples);
 
-      try {
-        const r = evaluateMathExpression(expression, { t });
-        const x = r * Math.cos(t);
-        const y = r * Math.sin(t);
+			try {
+				const r = evaluateMathExpression(expression, { t });
+				const x = r * Math.cos(t);
+				const y = r * Math.sin(t);
 
-        if (Number.isFinite(x) && Number.isFinite(y)) {
-          points.push({ x, y });
-        }
-      } catch {
-        // Invalid point ignored.
-      }
-    }
+				if (Number.isFinite(x) && Number.isFinite(y)) {
+					points.push({ x, y });
+				}
+			} catch {
+				// Invalid point ignored.
+			}
+		}
 
-    return { label, expression, points };
-  });
+		return { label, expression, points };
+	});
 }
 
 /**
@@ -165,17 +177,17 @@ function samplePolarGraph(diagram: XYPolarGraph): SampledCurve[] {
  * @returns Sampled curves.
  */
 export function sampleXYGraph(diagram: XYGraphDiagram): SampledCurve[] {
-  if (diagram.kind === "xyFunctionGraph") {
-    return sampleFunctionGraph(diagram);
-  }
+	if (diagram.kind === "xyFunctionGraph") {
+		return sampleFunctionGraph(diagram);
+	}
 
-  if (diagram.kind === "xyParametricGraph") {
-    return sampleParametricGraph(diagram);
-  }
+	if (diagram.kind === "xyParametricGraph") {
+		return sampleParametricGraph(diagram);
+	}
 
-  if (diagram.kind === "xyPolarGraph") {
-    return samplePolarGraph(diagram);
-  }
+	if (diagram.kind === "xyPolarGraph") {
+		return samplePolarGraph(diagram);
+	}
 
-  return [];
+	return [];
 }
