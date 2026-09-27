@@ -6,6 +6,7 @@ import type {
 	Point,
 	XYFunctionGraph,
 	XYGraphDiagram,
+	XYLineStyle,
 	XYParametricGraph,
 	XYPolarGraph,
 } from "./xy-graph.types.js";
@@ -14,6 +15,7 @@ import type {
  * Sampled curve ready to be rendered as an SVG path.
  */
 export interface SampledCurve {
+	lineStyle?: XYLineStyle;
 	/**
 	 * Human-readable curve label.
 	 */
@@ -75,7 +77,7 @@ function samplingRange(
  * @returns Sampled curves.
  */
 function sampleFunctionGraph(diagram: XYFunctionGraph): SampledCurve[] {
-	return diagram.functions.map(({ label, expression, range }) => {
+	return diagram.functions.map(({ label, expression, range, lineStyle }) => {
 		const points: Point[] = [];
 		const interval = samplingRange(range, diagram.xAxis);
 		const start = range
@@ -84,7 +86,8 @@ function sampleFunctionGraph(diagram: XYFunctionGraph): SampledCurve[] {
 		const end = range
 			? Math.min(interval[1], Math.max(...diagram.xAxis))
 			: interval[1];
-		if (range && start > end) return { label, expression, points };
+		if (range && start > end)
+			return { label, expression, points, ...(lineStyle ? { lineStyle } : {}) };
 
 		for (let index = 0; index < diagram.samples; index += 1) {
 			const x = interpolate(start, end, index, diagram.samples);
@@ -100,7 +103,7 @@ function sampleFunctionGraph(diagram: XYFunctionGraph): SampledCurve[] {
 			}
 		}
 
-		return { label, expression, points };
+		return { label, expression, points, ...(lineStyle ? { lineStyle } : {}) };
 	});
 }
 
@@ -113,28 +116,30 @@ function sampleFunctionGraph(diagram: XYFunctionGraph): SampledCurve[] {
  * @returns Sampled curves.
  */
 function sampleParametricGraph(diagram: XYParametricGraph): SampledCurve[] {
-	return diagram.functions.map(({ label, xExpression, yExpression, range }) => {
-		const points: Point[] = [];
-		const expression = `{ x = ${xExpression}; y = ${yExpression} }`;
-		const interval = samplingRange(range, diagram.tAxis);
+	return diagram.functions.map(
+		({ label, xExpression, yExpression, range, lineStyle }) => {
+			const points: Point[] = [];
+			const expression = `{ x = ${xExpression}; y = ${yExpression} }`;
+			const interval = samplingRange(range, diagram.tAxis);
 
-		for (let index = 0; index < diagram.samples; index += 1) {
-			const t = interpolate(interval[0], interval[1], index, diagram.samples);
+			for (let index = 0; index < diagram.samples; index += 1) {
+				const t = interpolate(interval[0], interval[1], index, diagram.samples);
 
-			try {
-				const x = evaluateMathExpression(xExpression, { t });
-				const y = evaluateMathExpression(yExpression, { t });
+				try {
+					const x = evaluateMathExpression(xExpression, { t });
+					const y = evaluateMathExpression(yExpression, { t });
 
-				if (Number.isFinite(x) && Number.isFinite(y)) {
-					points.push({ x, y });
+					if (Number.isFinite(x) && Number.isFinite(y)) {
+						points.push({ x, y });
+					}
+				} catch {
+					// Invalid point ignored.
 				}
-			} catch {
-				// Invalid point ignored.
 			}
-		}
 
-		return { label, expression, points };
-	});
+			return { label, expression, points, ...(lineStyle ? { lineStyle } : {}) };
+		},
+	);
 }
 
 /**
@@ -146,7 +151,7 @@ function sampleParametricGraph(diagram: XYParametricGraph): SampledCurve[] {
  * @returns Sampled curves converted to Cartesian points.
  */
 function samplePolarGraph(diagram: XYPolarGraph): SampledCurve[] {
-	return diagram.functions.map(({ label, expression, range }) => {
+	return diagram.functions.map(({ label, expression, range, lineStyle }) => {
 		const points: Point[] = [];
 		const interval = samplingRange(range, diagram.thetaAxis);
 
@@ -166,7 +171,7 @@ function samplePolarGraph(diagram: XYPolarGraph): SampledCurve[] {
 			}
 		}
 
-		return { label, expression, points };
+		return { label, expression, points, ...(lineStyle ? { lineStyle } : {}) };
 	});
 }
 

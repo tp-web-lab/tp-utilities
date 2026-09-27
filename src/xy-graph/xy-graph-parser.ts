@@ -8,9 +8,11 @@ import type {
 	XYFunctionGraph,
 	XYGraphBase,
 	XYGraphDiagram,
+	XYLineStyle,
 	XYParametricGraph,
 	XYPoint,
 	XYPolarGraph,
+	XYVector,
 } from "./xy-graph.types";
 
 /**
@@ -289,6 +291,54 @@ function parsePointList(line: string): XYPoint[] {
 	return entries.map(parsePointEntry);
 }
 
+function parseLineStyle(value: string): XYLineStyle {
+	if (
+		value === "solid" ||
+		value === "dashed" ||
+		value === "dotted" ||
+		value === "dash-dot"
+	)
+		return value;
+	throw new Error(`Style de trait invalide : ${value}`);
+}
+
+/** Reads an origin, a displacement, and an optional stroke style. */
+function parseVectorList(line: string): XYVector[] {
+	const match = /^vectors\s*\[([\s\S]*)\]$/.exec(line);
+	if (!match) throw new Error(`Liste de vecteurs invalide : ${line}`);
+	return splitPointEntries(getCapture(match, 1)).map((entry) => {
+		const match = /^"([^"]+)"\s*,\s*(.*)$/.exec(entry);
+		if (!match) throw new Error(`Vecteur invalide : ${entry}`);
+		const values = splitTopLevelCommaList(getCapture(match, 2));
+		if (values.length !== 4 && values.length !== 5)
+			throw new Error(`Vecteur invalide : ${entry}`);
+		const [x, y, dx, dy] = values.slice(0, 4).map(parseScalar);
+		if (
+			x === undefined ||
+			y === undefined ||
+			dx === undefined ||
+			dy === undefined ||
+			![x, y, dx, dy, x + dx, y + dy].every(Number.isFinite)
+		)
+			throw new Error(`Vecteur invalide : ${entry}`);
+		const style = values[4];
+		const styleMatch =
+			style === undefined ? undefined : /^"([^"]+)"$/.exec(style);
+		if (style !== undefined && !styleMatch)
+			throw new Error(`Style de trait invalide : ${style}`);
+		return {
+			label: getCapture(match, 1),
+			x,
+			y,
+			dx,
+			dy,
+			...(styleMatch
+				? { lineStyle: parseLineStyle(getCapture(styleMatch, 1)) }
+				: {}),
+		};
+	});
+}
+
 function getCapture(match: readonly string[], index: number): string {
 	const value = match[index];
 
@@ -350,17 +400,21 @@ function parseFunctionList(line: string): LabeledExpression[] {
 	if (content.startsWith("[")) {
 		return splitPointEntries(content).map((entry) => {
 			const { values, range } = parseFunctionEntry(entry);
-			if (values.length !== 2) {
+			if (values.length !== 2 && values.length !== 3) {
 				throw new Error(`Fonction invalide : [${entry}]`);
 			}
 			return {
 				label: getCapture(values, 0),
 				expression: getCapture(values, 1),
+				...(values.length === 3
+					? { lineStyle: parseLineStyle(getCapture(values, 2)) }
+					: {}),
 				...(range ? { range } : {}),
 			};
 		});
 	}
 	const { values, range } = parseFunctionEntry(content);
+	if (content.length === 0) return [];
 	if (!values.length || range) {
 		throw new Error(`Liste de fonctions invalide : ${line}`);
 	}
@@ -376,6 +430,8 @@ function parseParametricFunctionList(
 		throw new Error(`Liste de fonctions paramétriques invalide : ${line}`);
 	return splitPointEntries(getCapture(match, 1)).map((entry) => {
 		const { values, range } = parseFunctionEntry(entry);
+		const lineStyle =
+			values.length === 4 ? parseLineStyle(values.pop() ?? "") : undefined;
 		if (values.length !== 2 && values.length !== 3) {
 			throw new Error(`Fonction paramétrique invalide : [${entry}]`);
 		}
@@ -386,6 +442,7 @@ function parseParametricFunctionList(
 				values.length === 3
 					? getCapture(values, 0)
 					: `{ x=${xExpression}; y=${yExpression} }`,
+			...(lineStyle ? { lineStyle } : {}),
 			xExpression,
 			yExpression,
 			...(range ? { range } : {}),
@@ -420,7 +477,8 @@ function mergeMultilineBlocks(source: string): string[] {
 		if (
 			buffer.length > 0 ||
 			line.startsWith("functions") ||
-			line.startsWith("points")
+			line.startsWith("points") ||
+			line.startsWith("vectors")
 		) {
 			buffer.push(line);
 			bracketDepth += opens - closes;
@@ -509,6 +567,8 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 			} else {
 				functions = parseFunctionList(line);
 			}
+		} else if (line.startsWith("vectors")) {
+			base.vectors = parseVectorList(line);
 		} else if (line.startsWith("points")) {
 			base.points = parsePointList(line);
 		} else if (line.startsWith("x-ticks")) {
@@ -532,15 +592,27 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 		}
 	}
 
-	if (kind === "xyFunctionGraph" && functions.length === 0) {
+	if (
+		kind === "xyFunctionGraph" &&
+		functions.length === 0 &&
+		!base.vectors?.length
+	) {
 		throw new Error("Aucune fonction définie");
 	}
 
-	if (kind === "xyParametricGraph" && parametricFunctions.length === 0) {
+	if (
+		kind === "xyParametricGraph" &&
+		parametricFunctions.length === 0 &&
+		!base.vectors?.length
+	) {
 		throw new Error("Aucune fonction paramétrique définie");
 	}
 
-	if (kind === "xyPolarGraph" && functions.length === 0) {
+	if (
+		kind === "xyPolarGraph" &&
+		functions.length === 0 &&
+		!base.vectors?.length
+	) {
 		throw new Error("Aucune fonction polaire définie");
 	}
 

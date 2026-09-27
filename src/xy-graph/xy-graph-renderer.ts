@@ -1,7 +1,23 @@
 // xy-graph-renderer.ts
 
-import type { XYGraphDiagram } from "./xy-graph.types.js";
+import type { XYGraphDiagram, XYLineStyle } from "./xy-graph.types.js";
 import type { SampledCurve } from "./xy-graph-sampler.js";
+
+/** Selects stroke attributes from a fixed vocabulary rather than raw SVG. */
+function lineStyleAttributes(style: XYLineStyle = "solid"): string {
+	switch (style) {
+		case "solid":
+			return "";
+		case "dashed":
+			return 'stroke-dasharray="6 4"';
+		case "dotted":
+			return 'stroke-dasharray="0 5" stroke-linecap="round"';
+		case "dash-dot":
+			return 'stroke-dasharray="6 4 0 4" stroke-linecap="round"';
+		default:
+			throw new Error(`Style de trait invalide : ${style}`);
+	}
+}
 
 const SVG_SIZE = 900;
 
@@ -430,6 +446,38 @@ function renderPoints(diagram: XYGraphDiagram): string {
 		})
 		.join("");
 }
+/** A nested viewport clips arrows without shared marker or clip-path IDs. */
+function renderVectors(diagram: XYGraphDiagram, curveCount: number): string {
+	if (!diagram.vectors?.length) return "";
+	const arrows = diagram.vectors
+		.map((vector, index) => {
+			const { x, y, dx, dy } = vector;
+			if (![x, y, dx, dy, x + dx, y + dy].every(Number.isFinite))
+				throw new Error("Vecteur invalide");
+			const x1 = toSvgX(x, diagram),
+				y1 = toSvgY(y, diagram);
+			const x2 = toSvgX(x + dx, diagram),
+				y2 = toSvgY(y + dy, diagram);
+			const length = Math.hypot(x2 - x1, y2 - y1);
+			const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+			const head = Math.min(10, length / 2);
+			const color = `hsl(${((curveCount + index) * 75) % 360} 70% 40%)`;
+			const attributes = lineStyleAttributes(vector.lineStyle);
+			return `<g class="tp-md-xy-graph-vector" fill="${color}" stroke="${color}">
+   <title>${escapeHtml(`${vector.label}: (${x}, ${y}) → (${x + dx}, ${y + dy})`)}</title>
+   ${
+			length === 0
+				? `<circle cx="${x1}" cy="${y1}" r="3" />`
+				: `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="2" ${attributes}/>
+   <path d="M 0 0 L ${-head} ${-head / 2} L ${-head} ${head / 2} Z" transform="translate(${x2} ${y2}) rotate(${angle})" stroke="none" />`
+}
+   <text x="${x2 + 8}" y="${y2 - 8}" font-size="12" stroke="none">${escapeHtml(vector.label)}</text>
+  </g>`;
+		})
+		.join("");
+	return `<svg x="${PLOT.left}" y="${PLOT.top}" width="${PLOT_SIZE}" height="${PLOT_SIZE}" viewBox="${PLOT.left} ${PLOT.top} ${PLOT_SIZE} ${PLOT_SIZE}" overflow="hidden">${arrows}</svg>`;
+}
+
 /**
  * Computes the vertical offset for a legend item.
  *
@@ -494,6 +542,7 @@ function renderLegend(diagram: XYGraphDiagram, curves: SampledCurve[]): string {
             y2="${y}"
             stroke="${color}"
             stroke-width="2"
+            ${lineStyleAttributes(curve.lineStyle)}
           />
           ${text}
         </g>
@@ -544,6 +593,7 @@ export function renderXYGraphSvg(
           fill="none"
           stroke="${color}"
           stroke-width="2"
+            ${lineStyleAttributes(curve.lineStyle)}
         />
       `;
 		})
@@ -592,6 +642,7 @@ export function renderXYGraphSvg(
 			}
 
       ${paths}
+      ${renderVectors(diagram, curves.length)}
       ${renderPoints(diagram)}
 
       ${
