@@ -17,6 +17,8 @@ export type XYVector = {
 };
 
 export type XYGraphBase = {
+	/** Ordered object names revealed by interactive plot controls. */
+	anim?: string[];
 	/** Grid line directions; both when omitted. */
 	grid?: XYGrid;
 	/** Vertical coordinate of the horizontal axis and its ticks. */

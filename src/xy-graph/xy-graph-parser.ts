@@ -478,7 +478,8 @@ function mergeMultilineBlocks(source: string): string[] {
 			buffer.length > 0 ||
 			line.startsWith("functions") ||
 			line.startsWith("points") ||
-			line.startsWith("vectors")
+			line.startsWith("vectors") ||
+			/^anim\s/.test(line)
 		) {
 			buffer.push(line);
 			bracketDepth += opens - closes;
@@ -509,6 +510,7 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 	const kind = lines[0];
 
 	const base: XYGraphBase = {
+		anim: [],
 		title: undefined as string | undefined,
 		legendX: undefined as string | undefined,
 		legendY: undefined as string | undefined,
@@ -567,6 +569,15 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 			} else {
 				functions = parseFunctionList(line);
 			}
+		} else if (/^anim\s/.test(line)) {
+			const names: unknown = JSON.parse(line.slice(4).trim());
+			if (
+				!Array.isArray(names) ||
+				names.some((name) => typeof name !== "string" || !name.trim()) ||
+				new Set(names).size !== names.length
+			)
+				throw new Error("anim requires a list of unique, nonempty names.");
+			base.anim = names;
 		} else if (line.startsWith("vectors")) {
 			base.vectors = parseVectorList(line);
 		} else if (line.startsWith("points")) {
@@ -576,6 +587,18 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 		} else if (line.startsWith("y-ticks")) {
 			base.yTicks = parseNumberList(line);
 		}
+	}
+
+	const objectNames = new Set(
+		[
+			...functions,
+			...parametricFunctions,
+			...(base.points ?? []),
+			...(base.vectors ?? []),
+		].map((item) => item.label),
+	);
+	for (const name of base.anim ?? []) {
+		if (!objectNames.has(name)) throw new Error(`Unknown anim object: ${name}`);
 	}
 
 	for (const [name, position, range] of [

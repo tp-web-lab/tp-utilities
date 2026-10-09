@@ -330,7 +330,7 @@ function renderXTicks(diagram: XYGraphDiagram): string {
             y1="${axisY}"
             x2="${x}"
             y2="${axisY + 6}"
-            stroke="#666"
+            data-xy-axis="horizontal" stroke="#666"
           />
           ${
 						grid === "both" || grid === "vertical"
@@ -340,12 +340,12 @@ function renderXTicks(diagram: XYGraphDiagram): string {
             y1="${PLOT.top}"
             x2="${x}"
             y2="${PLOT.bottom}"
-            stroke="#eee"
+            data-xy-grid="vertical" stroke="#eee"
           />
           `
 							: ""
 					}
-          <text
+          <text data-xy-axis="horizontal"
             x="${x}"
             y="${axisY + 22}"
             text-anchor="middle"
@@ -380,7 +380,7 @@ function renderYTicks(diagram: XYGraphDiagram): string {
             y1="${y}"
             x2="${axisX}"
             y2="${y}"
-            stroke="#666"
+            data-xy-axis="vertical" stroke="#666"
           />
           ${
 						grid === "both" || grid === "horizontal"
@@ -390,12 +390,12 @@ function renderYTicks(diagram: XYGraphDiagram): string {
             y1="${y}"
             x2="${PLOT.right}"
             y2="${y}"
-            stroke="#eee"
+            data-xy-grid="horizontal" stroke="#eee"
           />
           `
 							: ""
 					}
-          <text
+          <text data-xy-axis="vertical"
             x="${axisX - 10}"
             y="${y + 4}"
             text-anchor="end"
@@ -427,7 +427,7 @@ function renderPoints(diagram: XYGraphDiagram): string {
 			const coordinateLabel = `${point.label} (${formatTick(point.x)}, ${formatTick(point.y)})`;
 
 			return `
-        <g class="tp-md-xy-graph-point-group">
+        <g class="tp-md-xy-graph-point-group" data-xy-object="${label}">
           <title>${escapeHtml(coordinateLabel)}</title>
           <circle
             class="tp-md-xy-graph-point"
@@ -463,7 +463,7 @@ function renderVectors(diagram: XYGraphDiagram, curveCount: number): string {
 			const head = Math.min(10, length / 2);
 			const color = `hsl(${((curveCount + index) * 75) % 360} 70% 40%)`;
 			const attributes = lineStyleAttributes(vector.lineStyle);
-			return `<g class="tp-md-xy-graph-vector" fill="${color}" stroke="${color}">
+			return `<g data-xy-object="${escapeHtml(vector.label)}" class="tp-md-xy-graph-vector" fill="${color}" stroke="${color}">
    <title>${escapeHtml(`${vector.label}: (${x}, ${y}) → (${x + dx}, ${y + dy})`)}</title>
    ${
 			length === 0
@@ -533,7 +533,7 @@ function renderLegend(diagram: XYGraphDiagram, curves: SampledCurve[]): string {
 				.join("");
 
 			return `
-        <g>
+        <g data-xy-legend data-xy-object="${escapeHtml(curve.label)}">
           <title>${escapeHtml(legendLabel)}</title>
           <line
             x1="${LEGEND.x}"
@@ -588,7 +588,7 @@ export function renderXYGraphSvg(
 			const color = `hsl(${(index * 75) % 360} 70% 40%)`;
 
 			return `
-        <path
+        <path data-xy-object="${escapeHtml(curve.label)}"
           d="${path}"
           fill="none"
           stroke="${color}"
@@ -631,13 +631,13 @@ export function renderXYGraphSvg(
 
       ${
 				diagram.yAxis[0] <= horizontalAt && diagram.yAxis[1] >= horizontalAt
-					? `<line x1="${PLOT.left}" y1="${y0}" x2="${PLOT.right}" y2="${y0}" stroke="#aaa" />`
+					? `<line data-xy-axis="horizontal" x1="${PLOT.left}" y1="${y0}" x2="${PLOT.right}" y2="${y0}" stroke="#aaa" />`
 					: ""
 			}
 
       ${
 				diagram.xAxis[0] <= verticalAt && diagram.xAxis[1] >= verticalAt
-					? `<line x1="${x0}" y1="${PLOT.top}" x2="${x0}" y2="${PLOT.bottom}" stroke="#aaa" />`
+					? `<line data-xy-axis="vertical" x1="${x0}" y1="${PLOT.top}" x2="${x0}" y2="${PLOT.bottom}" stroke="#aaa" />`
 					: ""
 			}
 
@@ -647,13 +647,13 @@ export function renderXYGraphSvg(
 
       ${
 				diagram.legendX
-					? `<text x="${(PLOT.left + PLOT.right) / 2}" y="${tickY + 44}" text-anchor="middle">${escapeHtml(diagram.legendX)}</text>`
+					? `<text data-xy-axis="horizontal" x="${(PLOT.left + PLOT.right) / 2}" y="${tickY + 44}" text-anchor="middle">${escapeHtml(diagram.legendX)}</text>`
 					: ""
 			}
 
       ${
 				diagram.legendY
-					? `<text
+					? `<text data-xy-axis="vertical"
               x="${yAxisLabelX}"
               y="${yAxisLabelY}"
               transform="rotate(-90 ${yAxisLabelX} ${yAxisLabelY})"
