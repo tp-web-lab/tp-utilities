@@ -16,9 +16,12 @@ export type XYVector = {
 	lineStyle?: XYLineStyle;
 };
 
+/** One reveal step: a single object or a simultaneous group. */
+export type XYAnimationStep = string | string[];
+
 export type XYGraphBase = {
 	/** Ordered object names revealed by interactive plot controls. */
-	anim?: string[];
+	anim?: XYAnimationStep[];
 	/** Grid line directions; both when omitted. */
 	grid?: XYGrid;
 	/** Vertical coordinate of the horizontal axis and its ticks. */

@@ -5,6 +5,7 @@ import type {
 	AxisRange,
 	LabeledExpression,
 	LabeledParametricExpression,
+	XYAnimationStep,
 	XYFunctionGraph,
 	XYGraphBase,
 	XYGraphDiagram,
@@ -29,9 +30,9 @@ function splitTopLevelCommaList(content: string): string[] {
 	let parenthesisDepth = 0;
 
 	for (const character of content) {
-		if (character === "(") {
+		if (character === "(" || character === "[") {
 			parenthesisDepth += 1;
-		} else if (character === ")") {
+		} else if (character === ")" || character === "]") {
 			parenthesisDepth -= 1;
 
 			if (parenthesisDepth < 0) {
@@ -502,12 +503,149 @@ function mergeMultilineBlocks(source: string): string[] {
 	return result;
 }
 
+type NamedCurve = {
+	kind: "xyFunctionGraph" | "xyPolarGraph" | "xyParametricGraph";
+	value: LabeledExpression | LabeledParametricExpression;
+};
+
+/** Named curves keep expressions as text for the safe mathematical sampler. */
+function parseNamedCurve(line: string): NamedCurve {
+	const match =
+		/^curve\s+([A-Za-z_]\w*)\s*=\s*(function|polar|parametric)\((.*)\)\s*(?:style\s*=\s*([\w-]+))?$/.exec(
+			line,
+		);
+	if (!match) throw new Error(`Invalid curve declaration: ${line}`);
+	const label = getCapture(match, 1);
+	const curveType = getCapture(match, 2);
+	const args = splitTopLevelCommaList(getCapture(match, 3));
+	const parameter = args.shift();
+	const expected = curveType === "function" ? "x" : "t";
+	if (parameter !== expected)
+		throw new Error(`Curve ${label} requires parameter ${expected}.`);
+	let range: AxisRange | undefined;
+	const last = args.at(-1);
+	if (last && /^range\s*=/.test(last)) {
+		args.pop();
+		const value = last.replace(/^range\s*=\s*/, "");
+		if (!/^\[[^[\]]*\]$/.test(value))
+			throw new Error(`Invalid curve range: ${value}`);
+		range = parseRange(value);
+		if (!range.every(Number.isFinite) || range[0] >= range[1])
+			throw new Error(`Invalid curve range: ${value}`);
+	}
+	if (
+		args.length !== (curveType === "parametric" ? 2 : 1) ||
+		args.some((arg) => !arg || /[="']/.test(arg))
+	)
+		throw new Error(`Invalid expressions for curve ${label}.`);
+	const style = match[4];
+	const options = {
+		label,
+		...(range ? { range } : {}),
+		...(style ? { lineStyle: parseLineStyle(style) } : {}),
+	};
+	if (curveType === "parametric")
+		return {
+			kind: "xyParametricGraph",
+			value: {
+				...options,
+				xExpression: args[0] ?? "",
+				yExpression: args[1] ?? "",
+			},
+		};
+	return {
+		kind: curveType === "polar" ? "xyPolarGraph" : "xyFunctionGraph",
+		value: { ...options, expression: args[0] ?? "" },
+	};
+}
+
+/** Accept assignment syntax without changing quoted values or expressions. */
+export function normalizeXYGraphAssignments(source: string): string {
+	return source.replace(
+		/^(\s*)(x-axis|y-axis|x-ticks|y-ticks|legend-x|legend-y|grid|x-axis-at|y-axis-at|samples|anim|t-axis|theta-axis|functions|points|vectors)\s*=\s*/gm,
+		"$1$2 ",
+	);
+}
+
+/** Validates and copies a flat sequence of names or nonempty name groups. */
+export function parseXYAnimation(value: unknown): XYAnimationStep[] {
+	if (!Array.isArray(value))
+		throw new Error("anim requires a list of names or name groups.");
+	const seen = new Set<string>();
+	return value.map((step) => {
+		const group = Array.isArray(step) ? step : [step];
+		if (!group.length) throw new Error("anim groups must not be empty.");
+		for (const name of group) {
+			if (typeof name !== "string" || !name.trim() || seen.has(name))
+				throw new Error(
+					"anim requires unique, nonempty names across all steps.",
+				);
+			seen.add(name);
+		}
+		return Array.isArray(step) ? [...group] : step;
+	});
+}
+
+/** Removes HTML-style comments without interpreting markers inside strings. */
+function stripXYComments(source: string): string {
+	let result = "";
+	let quoted = false;
+	for (let i = 0; i < source.length; i++) {
+		const character = source[i] ?? "";
+		if (quoted) {
+			result += character;
+			if (character === "\\" && i + 1 < source.length) {
+				result += source[++i];
+			} else if (character === '"') quoted = false;
+		} else if (source.startsWith("<!--", i)) {
+			const end = source.indexOf("-->", i + 4);
+			if (end < 0) throw new Error("Unterminated HTML comment: expected -->.");
+			result += source.slice(i, end + 3).replace(/[^\r\n]/g, " ");
+			i = end + 2;
+		} else {
+			result += character;
+			if (character === '"') quoted = true;
+		}
+	}
+	return result;
+}
+
 export function parseXYGraph(source: string): XYGraphDiagram {
-	const lines = mergeMultilineBlocks(source)
+	source = stripXYComments(source);
+	const lines = mergeMultilineBlocks(normalizeXYGraphAssignments(source))
 		.map((line) => line.trim())
 		.filter((line) => line.length > 0);
 
-	const kind = lines[0];
+	// A shared point/vector construction defaults to Cartesian coordinates.
+	if (
+		/^(?:label|title)\s*=|^(?:point|vector)\s/.test(lines[0] ?? "") ||
+		/^\s*(?:x-axis|y-axis|x-ticks|y-ticks|legend-x|legend-y|grid|x-axis-at|y-axis-at|samples|anim|t-axis|theta-axis|functions|points|vectors)\s*=/.test(
+			source.trimStart(),
+		)
+	)
+		lines.unshift("xyFunctionGraph");
+	let kind = lines[0];
+	const curves = lines
+		.filter((line) => /^curve\b/.test(line))
+		.map(parseNamedCurve);
+	const explicitKind = /^xy(?:Function|Polar|Parametric)Graph$/.test(
+		source.trimStart().split("\n")[0]?.trim() ?? "",
+	);
+	if (
+		!explicitKind &&
+		curves.length &&
+		(kind === "xyFunctionGraph" || /^curve\b/.test(kind ?? ""))
+	) {
+		kind = curves[0]?.kind;
+		if (/^curve\b/.test(lines[0] ?? ""))
+			lines.unshift(kind ?? "xyFunctionGraph");
+	}
+	for (const curve of curves)
+		if (curve.kind !== kind)
+			throw new Error("All curves must use the graph coordinate kind.");
+	const namedPoints: XYPoint[] = [];
+	const namedVectors: { label: string; from: string; to: string }[] = [];
+	let sharedTitle = false;
 
 	const base: XYGraphBase = {
 		anim: [],
@@ -528,7 +666,47 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 	let parametricFunctions: LabeledParametricExpression[] = [];
 
 	for (const line of lines.slice(1)) {
-		if (line.startsWith("title")) {
+		if (/^curve\b/.test(line)) continue;
+		if (/^(?:label|title)\s*=/.test(line)) {
+			if (sharedTitle || base.title !== undefined)
+				throw new Error("Duplicate figure label.");
+			const value: unknown = JSON.parse(
+				line.slice(line.indexOf("=") + 1).trim(),
+			);
+			if (typeof value !== "string")
+				throw new Error('Use label = "Figure title".');
+			base.title = value;
+			sharedTitle = true;
+		} else if (/^point\b/.test(line)) {
+			const match = /^point\s+([A-Za-z_]\w*)\s*=\s*\((.*)\)$/.exec(line);
+			if (!match) throw new Error(`Invalid point declaration: ${line}`);
+			const coordinates = splitTopLevelCommaList(getCapture(match, 2));
+			if (coordinates.length !== 2)
+				throw new Error(`Expected two coordinates: ${line}`);
+			const [x, y] = coordinates.map(parseScalar);
+			if (
+				x === undefined ||
+				y === undefined ||
+				!Number.isFinite(x) ||
+				!Number.isFinite(y)
+			)
+				throw new Error(`Invalid coordinates: ${line}`);
+			namedPoints.push({ label: getCapture(match, 1), x, y });
+		} else if (/^vector\b/.test(line)) {
+			const match =
+				/^vector\s+([A-Za-z_]\w*)\s*=\s*vector\(\s*([A-Za-z_]\w*)\s*,\s*([A-Za-z_]\w*)\s*\)$/.exec(
+					line,
+				);
+			if (!match) throw new Error(`Use vector name = vector(A, B): ${line}`);
+			namedVectors.push({
+				label: getCapture(match, 1),
+				from: getCapture(match, 2),
+				to: getCapture(match, 3),
+			});
+		} else if (line.startsWith("label")) {
+			throw new Error('Use label = "Figure title".');
+		} else if (line.startsWith("title")) {
+			if (sharedTitle) throw new Error("Duplicate figure label.");
 			base.title = parseQuotedValue(line);
 		} else if (line.startsWith("legend-x")) {
 			base.legendX = parseQuotedValue(line);
@@ -570,14 +748,7 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 				functions = parseFunctionList(line);
 			}
 		} else if (/^anim\s/.test(line)) {
-			const names: unknown = JSON.parse(line.slice(4).trim());
-			if (
-				!Array.isArray(names) ||
-				names.some((name) => typeof name !== "string" || !name.trim()) ||
-				new Set(names).size !== names.length
-			)
-				throw new Error("anim requires a list of unique, nonempty names.");
-			base.anim = names;
+			base.anim = parseXYAnimation(JSON.parse(line.slice(4).trim()));
 		} else if (line.startsWith("vectors")) {
 			base.vectors = parseVectorList(line);
 		} else if (line.startsWith("points")) {
@@ -589,6 +760,52 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 		}
 	}
 
+	// Resolve after all declarations so vectors may precede their endpoints.
+	const names = new Set(
+		[
+			...functions,
+			...parametricFunctions,
+			...(base.points ?? []),
+			...(base.vectors ?? []),
+		].map((item) => item.label),
+	);
+	for (const item of [
+		...namedPoints,
+		...namedVectors,
+		...curves.map((curve) => curve.value),
+	]) {
+		if (names.has(item.label))
+			throw new Error(`Duplicate object name: ${item.label}`);
+		names.add(item.label);
+	}
+	for (const curve of curves) {
+		if ("expression" in curve.value) functions.push(curve.value);
+		else parametricFunctions.push(curve.value);
+	}
+
+	base.points = [...(base.points ?? []), ...namedPoints];
+	const points = new Map(base.points.map((point) => [point.label, point]));
+	for (const vector of namedVectors) {
+		const from = points.get(vector.from);
+		const to = points.get(vector.to);
+		if (!from || !to)
+			throw new Error(
+				`Unknown endpoint for vector ${vector.label}: ${!from ? vector.from : vector.to}`,
+			);
+		const dx = to.x - from.x;
+		const dy = to.y - from.y;
+		if (![dx, dy].every(Number.isFinite))
+			throw new Error(`Invalid vector: ${vector.label}`);
+		base.vectors ??= [];
+		base.vectors.push({
+			label: vector.label,
+			x: from.x,
+			y: from.y,
+			dx,
+			dy,
+		});
+	}
+
 	const objectNames = new Set(
 		[
 			...functions,
@@ -597,7 +814,7 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 			...(base.vectors ?? []),
 		].map((item) => item.label),
 	);
-	for (const name of base.anim ?? []) {
+	for (const name of (base.anim ?? []).flat()) {
 		if (!objectNames.has(name)) throw new Error(`Unknown anim object: ${name}`);
 	}
 
@@ -618,7 +835,8 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 	if (
 		kind === "xyFunctionGraph" &&
 		functions.length === 0 &&
-		!base.vectors?.length
+		!base.vectors?.length &&
+		!base.points?.length
 	) {
 		throw new Error("Aucune fonction définie");
 	}
@@ -626,7 +844,8 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 	if (
 		kind === "xyParametricGraph" &&
 		parametricFunctions.length === 0 &&
-		!base.vectors?.length
+		!base.vectors?.length &&
+		!base.points?.length
 	) {
 		throw new Error("Aucune fonction paramétrique définie");
 	}
@@ -634,7 +853,8 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 	if (
 		kind === "xyPolarGraph" &&
 		functions.length === 0 &&
-		!base.vectors?.length
+		!base.vectors?.length &&
+		!base.points?.length
 	) {
 		throw new Error("Aucune fonction polaire définie");
 	}
