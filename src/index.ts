@@ -1,6 +1,6 @@
 /**
  * tp-utilities - Shared utilities library
- * 
+ *
  * Import from specific modules:
  * - import { ... } from 'tp-utilities/board'
  * - import { ... } from 'tp-utilities/game-life'
@@ -11,7 +11,4 @@
  */
 
 // Main index file - use sub-module imports instead
-export {};
-
-
-
+export { reportToolLoaded, toolLoadedScript } from "./tool-loading.js";
