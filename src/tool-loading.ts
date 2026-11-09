@@ -28,11 +28,32 @@ export function reportToolLoaded(
 	);
 }
 
-/** Embeds the same self-contained reporter in generated execution documents. */
+/** Emits stable JavaScript that is unaffected by bundler minification. */
 export function toolLoadedScript(
 	id: string,
 	name: string,
 	versionExpression = "undefined",
+	detailExpression = "undefined",
 ): string {
-	return `(${reportToolLoaded.toString()})(${JSON.stringify(id)}, ${JSON.stringify(name)}, ${versionExpression});`;
+	return `((id, name, version, detail) => {
+  let owner = globalThis;
+  try {
+    while (owner.window && owner.window.parent !== owner.window) {
+      const parent = owner.window.parent;
+      void parent.document;
+      owner = parent;
+    }
+  } catch {
+    // Cross-origin previews keep their own registry.
+  }
+  const key = Symbol.for("@tp/loaded-tools");
+  let loaded = Reflect.get(owner, key);
+  if (!loaded) {
+    loaded = new Set();
+    Reflect.set(owner, key, loaded);
+  }
+  if (loaded.has(id)) return;
+  loaded.add(id);
+  owner.console.info("[tp-" + id + "] " + name + (version ? " " + version : "") + " loaded" + (detail ? " (" + detail + ")" : "") + ".");
+})(${JSON.stringify(id)}, ${JSON.stringify(name)}, ${versionExpression}, ${detailExpression});`;
 }
