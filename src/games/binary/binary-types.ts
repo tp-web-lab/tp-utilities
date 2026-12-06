@@ -8,6 +8,7 @@ import type { Cell } from '../../board/board-types.js';
 export type BinaryValue = '0' | '1' | '';
 
 export interface BinaryCell extends Cell<BinaryValue> {
+  notes?: string;
   isInitial: boolean;
   solution?: BinaryValue;
 }

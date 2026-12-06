@@ -8,14 +8,14 @@ import type { YakazuCell, YakazuDigit } from './yakazu-types.js';
 export function parseYakazu(input: string): YakazuCell[][] {
   const lines = input.trim().split('\n').filter((line) => line.trim().length > 0);
 
-  if (lines.length !== 9) {
-    throw new Error(`Yakazu must have exactly 9 rows, got ${lines.length}`);
+  if (lines.length < 1 || lines.length > 9) {
+    throw new Error(`Yakazu must have 1 to 9 rows, got ${lines.length}`);
   }
 
   const rawRows: YakazuCell[][] = [];
   let maxCols = 0;
 
-  for (let row = 0; row < 9; row++) {
+  for (let row = 0; row < lines.length; row++) {
     const line = lines[row];
     if (!line) throw new Error(`Missing row ${row}`);
 

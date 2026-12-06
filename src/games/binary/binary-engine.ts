@@ -3,6 +3,7 @@
  * @summary Core binary game engine.
  */
 
+import { bindGridNavigation, gridInput } from '../grid-navigation.js';
 import { Board } from '../../board/board.js';
 import { parseBinary } from './binary-parser.js';
 import { validateBinary } from './binary-rules.js';
@@ -24,6 +25,7 @@ export class BinaryEngine {
   private readonly onChange?: (event: BinaryStateChangeEvent) => void;
   private activeCell: { row: number; col: number } | null = null;
   private revealIncorrect = false;
+  noteMode = false;
   private initialPuzzle = '';
   private suppressRestoreFocusOnce = false;
 
@@ -39,6 +41,7 @@ export class BinaryEngine {
     );
     this.initialPuzzle = puzzle;
     this.revealIncorrect = false;
+    this.noteMode = false;
     this.activeCell = null;
   }
 
@@ -104,27 +107,17 @@ export class BinaryEngine {
         });
 
         if (!cell.isInitial) {
-          input.addEventListener('input', (event) => {
-            const target = event.target as HTMLInputElement;
-            let value = target.value.trim();
-
-            if (value) {
-              value = value.charAt(value.length - 1);
-            }
-
-            if (value && !/^[01]$/.test(value)) {
-              target.value = '';
-              value = '';
-            }
-
-            if (this.revealIncorrect) {
-              this.hideIncorrectCells();
-            }
-
-            this.setCell(row, col, value as BinaryValue);
+          input.addEventListener('input', () => {
+            this.enterDigit(row, col, input.value);
           });
         }
 
+        if (!cell.value && cell.notes) {
+          const notes = document.createElement('span');
+          notes.className = 'tp-binary-notes';
+          notes.textContent = [...cell.notes].join(' ');
+          cellEl.append(notes);
+        }
         cellEl.appendChild(input);
         gridContainer.appendChild(cellEl);
       }
@@ -132,6 +125,13 @@ export class BinaryEngine {
 
     this.attachKeyboardNavigation(gridContainer);
     this.restoreActiveCellFocus();
+  }
+
+  /** Display a prefix of a solver trace while preserving the original clues. */
+  displaySteps(steps: ReadonlyArray<readonly [number, number, BinaryValue]>): void {
+    this.initialize(this.initialPuzzle);
+    this.board?.setCells(steps.map(([row, col, value]) => ({ coord: { row, col }, value })));
+    if (this.gridElement) this.renderGrid(this.gridElement);
   }
 
   getValidation(): BinaryValidationResult {
@@ -201,7 +201,14 @@ export class BinaryEngine {
     }
 
     this.activeCell = nextActiveCell ?? { row, col };
-    this.board.setCell({ row, col }, value);
+    const cell = this.board.getCell({ row, col }) as BinaryCell | null;
+    if (this.noteMode && cell && !cell.value) {
+      const current = cell.notes ?? '';
+      const notes = !value ? '' : current.includes(value) ? current.replace(value, '') : [...current, value].sort().join('');
+      this.board.setCellState({ row, col }, { notes }, 'edit notes');
+    } else if (!this.noteMode) {
+      this.board.setCellState({ row, col }, { value, notes: '' });
+    }
 
     if (this.gridElement) {
       this.renderGrid(this.gridElement);
@@ -272,6 +279,7 @@ export class BinaryEngine {
     const cells = parseBinary(this.initialPuzzle);
     this.board = new Board({ rows: cells.length, cols: cells[0]?.length ?? 0 }, cells);
     this.revealIncorrect = false;
+    this.noteMode = false;
     this.activeCell = null;
 
     if (this.gridElement) {
@@ -313,7 +321,7 @@ export class BinaryEngine {
     return changed;
   }
 
-  showSolution(): boolean {
+  showSolution(resolved?: number[][]): boolean {
     if (!this.board) return false;
 
     const cells = this.getBinaryCells();
@@ -324,7 +332,7 @@ export class BinaryEngine {
     for (let row = 0; row < cells.length; row++) {
       for (let col = 0; col < (cells[0]?.length ?? 0); col++) {
         const cell = cells[row]?.[col];
-        const solution = cell?.solution;
+        const solution = resolved ? String(resolved[row]?.[col]) as BinaryValue : cell?.solution;
         if (!cell || cell.isInitial || cell.value === solution || typeof solution !== 'string') {
           continue;
         }
@@ -377,6 +385,52 @@ export class BinaryEngine {
       .filter(({ row, col }) => !cells[row]?.[col]?.isInitial);
   }
 
+  /** Applies a typed value with the same editing and focus rules as the grid. */
+  enterDigit(row: number, col: number, text: string): void {
+    const target = gridInput(this.gridElement, row, col);
+    if (!target || target.readOnly) return;
+    let value = text.trim();
+
+    if (value) {
+      value = value.charAt(value.length - 1);
+    }
+
+    if (value && !/^[01]$/.test(value)) {
+      target.value = '';
+      value = '';
+    }
+
+    if (this.revealIncorrect) {
+      this.hideIncorrectCells();
+    }
+
+    this.setCell(row, col, value as BinaryValue);
+  }
+
+  /** Moves focus to the next editable cell along a row or column. */
+  moveFocus(row: number, col: number, rowStep: number, colStep: number): void {
+    if (!gridInput(this.gridElement, row, col) ||
+        !Number.isInteger(rowStep) || !Number.isInteger(colStep) ||
+        Math.abs(rowStep) + Math.abs(colStep) !== 1) return;
+    if (this.revealIncorrect) this.hideIncorrectCells();
+    this.moveByDirection(row, col, rowStep, colStep);
+  }
+  /** Applies the grid's deletion rules at the given cell. */
+  eraseCell(row: number, col: number, backward = false): void {
+    const input = gridInput(this.gridElement, row, col);
+    if (!input || (!backward && input.readOnly)) return;
+    if (!backward) {
+      this.setCell(row, col, '', {row, col});
+      this.setActiveCell(row, col, true);
+      return;
+    }
+    if (this.noteMode) { this.setCell(row, col, ''); return; }
+    const previous = this.findNextEditableCell(row, col, 0, -1);
+    if (input.value) this.setCell(row, col, '', previous);
+    else if (previous) this.setCell(previous.row, previous.col, '');
+    if (previous) this.focusCell(previous.row, previous.col);
+  }
+
   private attachKeyboardNavigation(gridContainer: HTMLElement): void {
     if (gridContainer.dataset.binaryNavAttached === 'true') {
       return;
@@ -384,70 +438,7 @@ export class BinaryEngine {
 
     gridContainer.dataset.binaryNavAttached = 'true';
 
-    gridContainer.addEventListener('keydown', (e) => {
-      if (!(e.target instanceof HTMLInputElement)) return;
-
-      const currentRow = Number.parseInt(e.target.dataset.row ?? '0', 10);
-      const currentCol = Number.parseInt(e.target.dataset.col ?? '0', 10);
-
-      switch (e.key) {
-        case 'ArrowUp':
-          e.preventDefault();
-          if (this.revealIncorrect) {
-            this.hideIncorrectCells();
-          }
-          this.moveByDirection(currentRow, currentCol, -1, 0);
-          return;
-        case 'ArrowDown':
-          e.preventDefault();
-          if (this.revealIncorrect) {
-            this.hideIncorrectCells();
-          }
-          this.moveByDirection(currentRow, currentCol, 1, 0);
-          return;
-        case 'ArrowLeft':
-          e.preventDefault();
-          if (this.revealIncorrect) {
-            this.hideIncorrectCells();
-          }
-          this.moveByDirection(currentRow, currentCol, 0, -1);
-          return;
-        case 'ArrowRight':
-          e.preventDefault();
-          if (this.revealIncorrect) {
-            this.hideIncorrectCells();
-          }
-          this.moveByDirection(currentRow, currentCol, 0, 1);
-          return;
-        case 'Delete':
-          e.preventDefault();
-          if (!e.target.readOnly) {
-            this.setCell(currentRow, currentCol, '', { row: currentRow, col: currentCol });
-            this.setActiveCell(currentRow, currentCol, true);
-          }
-          return;
-        case 'Backspace': {
-          e.preventDefault();
-          if (e.target.value !== '') {
-            const previous = this.findNextEditableCell(currentRow, currentCol, 0, -1);
-            this.setCell(currentRow, currentCol, '', previous);
-            if (previous) {
-              this.focusCell(previous.row, previous.col);
-            }
-            return;
-          }
-
-          const previous = this.findNextEditableCell(currentRow, currentCol, 0, -1);
-          if (!previous) return;
-
-          this.setCell(previous.row, previous.col, '');
-          this.focusCell(previous.row, previous.col);
-          return;
-        }
-        default:
-          return;
-      }
-    });
+    bindGridNavigation(gridContainer, this.moveFocus.bind(this), this.eraseCell.bind(this));
   }
 
   private moveByDirection(row: number, col: number, rowStep: number, colStep: number): void {

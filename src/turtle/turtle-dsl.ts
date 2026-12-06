@@ -11,11 +11,13 @@ import { Turtle, type TurtleShape } from './turtle.js';
  * One parsed DSL instruction.
  */
 export type TurtleProgramLine =
+  | { cmd: 'grid'; background?: string; color?: string }
   | {
       /**
        * Turtle declaration (creates and selects current turtle).
        */
       cmd: 'turtle';
+      zIndex?: number;
       /**
        * Optional turtle name.
        */
@@ -66,6 +68,7 @@ export type TurtleProgramLine =
        * Style mutation for current turtle.
        */
       cmd: 'style';
+      zIndex?: number;
       /**
        * Optional stroke color.
        */
@@ -232,6 +235,12 @@ export function parseProgram(source: string): TurtleProgramLine[] {
     const [cmdRaw = '', ...rest] = line.split(/\s+/);
     const cmd = cmdRaw.toLowerCase();
 
+    if (cmd === 'grid') {
+      const kv = readKvTokens(rest);
+      out.push({ cmd: 'grid', background: kv.background, color: kv.color });
+      continue;
+    }
+
     if (cmd === 'turtle') {
       const brace = line.match(/^turtle\s*\{([^}]*)\}\s*$/i);
       const argText = brace ? (brace[1] ?? '') : rest.join(' ');
@@ -240,6 +249,7 @@ export function parseProgram(source: string): TurtleProgramLine[] {
       out.push({
         cmd: 'turtle',
         name: kv.name,
+        zIndex: readExprNum(kv['z-index']),
         color: kv.color,
         x: readExprNum(kv.x),
         y: readExprNum(kv.y),
@@ -258,6 +268,7 @@ export function parseProgram(source: string): TurtleProgramLine[] {
       const kv = readKvTokens(rest);
       out.push({
         cmd: 'style',
+        zIndex: readExprNum(kv['z-index']),
         color: kv.color,
         strokeWidth: readExprNum(kv.strokewidth),
         shape: readShape(kv.shape),
@@ -333,6 +344,9 @@ export function executeProgram(
 
   for (const line of lines) {
     switch (line.cmd) {
+      case 'grid':
+        Turtle.setGrid({ background: line.background, color: line.color });
+        break;
       case 'turtle': {
         const baseDuration = line.duration ?? 1200;
         const speedRaw = line.speed;
@@ -347,6 +361,7 @@ export function executeProgram(
           y: line.y ?? 0,
           headingRad: degToRad(line.heading ?? 0),
           style: {
+            zIndex: line.zIndex ?? 0,
             stroke: line.color && line.color.trim() !== '' ? line.color : 'currentColor',
             durationMs: animate ? Math.max(1, Math.round(baseDuration * speedFactor)) : 0,
             beginMs: animate ? (line.begin ?? 0) + timeOffsetMs : 0,
@@ -364,6 +379,7 @@ export function executeProgram(
       case 'style': {
         const patch: Parameters<typeof current.setStyle>[0] = {};
 
+        if (line.zIndex !== undefined) patch.zIndex = line.zIndex;
         if (line.color !== undefined) patch.stroke = line.color;
         if (line.strokeWidth !== undefined) patch.strokeWidth = line.strokeWidth;
         if (line.shape !== undefined) patch.shape = line.shape;

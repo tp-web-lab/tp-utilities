@@ -22,6 +22,8 @@ function validateSegment(
   type: 'row' | 'col',
   conflicts: Map<string, YakazuValidationResult['conflicts'][number]>,
 ): void {
+  if (segment.length < 2) return;
+
   const filled = segment.filter(({ cell }) => cell.value !== '');
   if (filled.length === 0) {
     return;

@@ -7,6 +7,7 @@
  * creating circular dependencies.
  */
 
+import { bindGridNavigation, gridInput } from '../grid-navigation.js';
 import { Board } from '../../board/board.js';
 import type { SudokuCell, SudokuDigit, SudokuEntryMode, SudokuValue } from './sudoku-types.js';
 import { parseSudoku } from './sudoku-parser.js';
@@ -71,6 +72,38 @@ export class SudokuEngine {
     this.revealIncorrect = false;
     this.activeCell = null;
     this.entryMode = 'game';
+  }
+
+  /** Restore a solver frame, including candidates removed by logical deductions. */
+  displaySteps(steps: ReadonlyArray<readonly [string, 'place' | 'remove', ReadonlyArray<readonly [number, number]>]>, showInitialCandidates = false): void {
+    this.initialize(this.initialPuzzle);
+    if (!this.board) return;
+    const excluded = new Map<number, Set<string>>();
+    for (const [, kind, effects] of steps) {
+      for (const [position, digit] of effects) {
+        const index = position - 1;
+        const value = String(digit) as SudokuDigit;
+        if (kind === 'place') {
+          this.board.setCell({row: Math.floor(index / 9), col: index % 9}, value);
+        } else {
+          const digits = excluded.get(position) ?? new Set<string>();
+          digits.add(value);
+          excluded.set(position, digits);
+        }
+      }
+    }
+    const current = this.getSudokuCells();
+    if ((steps.length || showInitialCandidates) && current) {
+      for (const [r,row] of current.entries()) {
+        for (const [c,cell] of row.entries()) {
+          if (cell.value) continue;
+          const removed = excluded.get(9*r+c+1);
+          const notes = getPossibleValues(current,r,c).filter(d => !removed?.has(d));
+          this.board.setCellState({row:r,col:c},{notes});
+        }
+      }
+    }
+    if (this.gridElement) this.renderGrid(this.gridElement);
   }
 
   /**
@@ -157,26 +190,8 @@ export class SudokuEngine {
         });
 
         if (!isInitial) {
-          input.addEventListener('input', (e) => {
-            const target = e.target as HTMLInputElement;
-            let value = target.value.trim();
-
-            if (value) {
-              value = value.charAt(value.length - 1);
-            }
-
-            if (value && !/^[1-9]$/.test(value)) {
-              target.value = '';
-              value = '';
-            }
-
-            if (this.entryMode === 'note' && value !== '') {
-              target.value = '';
-              this.toggleNote(row, col, value as SudokuDigit);
-              return;
-            }
-
-            this.setCell(row, col, value as SudokuValue);
+          input.addEventListener('input', () => {
+            this.enterDigit(row, col, input.value);
           });
         }
 
@@ -188,6 +203,48 @@ export class SudokuEngine {
     // Attach keyboard navigation handler
     this.attachKeyboardNavigation(gridContainer);
     this.restoreActiveCellFocus();
+  }
+
+  /** Applies a typed value with the same editing and focus rules as the grid. */
+  enterDigit(row: number, col: number, text: string): void {
+    const target = gridInput(this.gridElement, row, col);
+    if (!target || target.readOnly) return;
+    let value = text.trim();
+
+    if (value) {
+      value = value.charAt(value.length - 1);
+    }
+
+    if (value && !/^[1-9]$/.test(value)) {
+      target.value = '';
+      value = '';
+    }
+
+    if (this.entryMode === 'note' && value !== '') {
+      target.value = '';
+      this.toggleNote(row, col, value as SudokuDigit);
+      return;
+    }
+
+    this.setCell(row, col, value as SudokuValue);
+  }
+
+  /** Moves focus to the next editable cell along a row or column. */
+  moveFocus(row: number, col: number, rowStep: number, colStep: number): void {
+    if (!gridInput(this.gridElement, row, col) ||
+        !Number.isInteger(rowStep) || !Number.isInteger(colStep) ||
+        Math.abs(rowStep) + Math.abs(colStep) !== 1) return;
+    const nextRow = (row + rowStep + 9) % 9;
+    const nextCol = (col + colStep + 9) % 9;
+    const next = this.findNextEditableCell(nextRow, nextCol, rowStep, colStep);
+    gridInput(this.gridElement, next?.row ?? nextRow, next?.col ?? nextCol)?.focus();
+  }
+  /** Applies the grid's deletion rules at the given cell. */
+  eraseCell(row: number, col: number): void {
+    const input = gridInput(this.gridElement, row, col);
+    if (!input || input.readOnly) return;
+    if (this.entryMode === 'note') this.clearNotes(row, col);
+    else this.setCell(row, col, '');
   }
 
   /**
@@ -202,68 +259,7 @@ export class SudokuEngine {
 
     gridContainer.dataset.sudokuNavAttached = 'true';
 
-    gridContainer.addEventListener('keydown', (e) => {
-      if (!(e.target instanceof HTMLInputElement)) return;
-
-      const currentRow = Number.parseInt(e.target.dataset.row ?? '0', 10);
-      const currentCol = Number.parseInt(e.target.dataset.col ?? '0', 10);
-      let nextRow = currentRow;
-      let nextCol = currentCol;
-      let rowStep = 0;
-      let colStep = 0;
-
-      switch (e.key) {
-        case 'ArrowUp':
-          nextRow = (currentRow - 1 + 9) % 9; // Wrap around (torus)
-          rowStep = -1;
-          e.preventDefault();
-          break;
-        case 'ArrowDown':
-          nextRow = (currentRow + 1) % 9; // Wrap around (torus)
-          rowStep = 1;
-          e.preventDefault();
-          break;
-        case 'ArrowLeft':
-          nextCol = (currentCol - 1 + 9) % 9; // Wrap around (torus)
-          colStep = -1;
-          e.preventDefault();
-          break;
-        case 'ArrowRight':
-          nextCol = (currentCol + 1) % 9; // Wrap around (torus)
-          colStep = 1;
-          e.preventDefault();
-          break;
-        case 'Delete':
-        case 'Backspace':
-          e.preventDefault();
-          if (this.entryMode === 'note') {
-            this.clearNotes(currentRow, currentCol);
-          } else {
-            this.setCell(currentRow, currentCol, '');
-          }
-          return;
-        default:
-          return;
-      }
-
-      const nextCoord = this.findNextEditableCell(
-        nextRow,
-        nextCol,
-        rowStep,
-        colStep,
-      );
-
-      const targetRow = nextCoord?.row ?? nextRow;
-      const targetCol = nextCoord?.col ?? nextCol;
-
-      const nextInput = gridContainer.querySelector(
-        `input[data-row="${targetRow}"][data-col="${targetCol}"]`,
-      ) as HTMLInputElement | null;
-
-      if (nextInput) {
-        nextInput.focus();
-      }
-    });
+    bindGridNavigation(gridContainer, this.moveFocus.bind(this), this.eraseCell.bind(this));
   }
 
   /**
@@ -554,6 +550,7 @@ export class SudokuEngine {
 
     const cells = parseSudoku(this.initialPuzzle);
     this.board = new Board({ rows: 9, cols: 9 }, cells);
+    this.entryMode = 'game';
     this.revealIncorrect = false;
     this.activeCell = null;
 

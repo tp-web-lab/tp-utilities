@@ -53,3 +53,9 @@ pnpm add tp-utilities
 ## License
 
 MIT
+
+## Automatic document numbering
+
+`NumberingConfig` describes document-local decimal section, figure, table, code, exercise and example counters. `applyDocumentNumbering(root, config)` adds generated labels without changing authored text; `readNumbering(root)` reads the rules and `clearNumbering(root)` removes generated labels and metadata. `numberDocumentHtml(html, config)` applies the same rules to an HTML string.
+
+`numberingPreamble(config, language)` and `extractNativeNumbering(source, language)` translate the supported declarations for Markdown, AsciiDoc, LaTeX and reStructuredText. `numberingRuntimeSource()` provides the self-contained recalculation script for standalone HTML exports. These helpers generate no presentation styles.

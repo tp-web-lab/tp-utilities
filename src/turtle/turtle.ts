@@ -66,6 +66,8 @@ export type TurtleShape = 'none' | 'triangle' | 'square' | 'circle' | 'arrow' | 
  * Turtle drawing + animation style.
  */
 export interface TurtleStyle {
+  /** Paint order of the entire turtle, including its head and existing strokes. */
+  zIndex?: number;
   /**
    * Stroke color (line + shape fill/stroke).
    */
@@ -96,6 +98,12 @@ export interface TurtleStyle {
    * Shape visual size in px-like units.
    */
   shapeSize?: number;
+}
+
+/** Optional square grid covering the SVG viewport at layer -1. */
+export interface TurtleGrid {
+  background?: string;
+  color?: string;
 }
 
 /**
@@ -264,6 +272,13 @@ export class Turtle {
    * Next unique turtle identifier.
    */
   private static nextId = 1;
+  private static grid?: TurtleGrid;
+  private static nextPatternId = 1;
+
+  /** Sets the grid for this scene. Omit it to remove the grid. */
+  public static setGrid(grid?: TurtleGrid): void {
+    Turtle.grid = grid;
+  }
 
   /**
    * Global accumulated scene segments.
@@ -284,6 +299,7 @@ export class Turtle {
    * Clears the shared scene and resets turtle ids.
    */
   public static clearScene(): void {
+    Turtle.grid = undefined;
     Turtle.sceneEntries = [];
     Turtle.stylesById.clear();
     Turtle.headsById.clear();
@@ -304,7 +320,7 @@ export class Turtle {
     const linecap = options.linecap ?? 'round';
     const linejoin = options.linejoin ?? 'round';
 
-    if (Turtle.sceneEntries.length === 0 && Turtle.headsById.size === 0) {
+    if (!Turtle.grid && Turtle.sceneEntries.length === 0 && Turtle.headsById.size === 0) {
       return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"></svg>`;
     }
 
@@ -364,8 +380,25 @@ export class Turtle {
     }
 
     const cursorMsByTurtle = new Map<number, number>();
-    const paths: string[] = [];
-    const mobileShapes: string[] = [];
+    const layers = new Map<number, string[]>();
+    const layer = (zIndex: number): string[] => {
+      let items = layers.get(zIndex);
+      if (!items) {
+        items = [];
+        layers.set(zIndex, items);
+      }
+      return items;
+    };
+    const turtleLayer = (id: number) => layer(Turtle.stylesById.get(id)?.zIndex ?? 0);
+    if (Turtle.grid) {
+      const id = `tp-turtle-grid-${Turtle.nextPatternId++}`;
+      const color = escapeXml(Turtle.grid.color ?? 'lightgray');
+      const fill = escapeXml(Turtle.grid.background ?? 'transparent');
+      layer(-1).push(
+        `<defs><pattern id="${id}" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="${fill}"/><path d="M0 24V0H24" fill="none" stroke="${color}"/></pattern></defs>`,
+        `<rect width="100%" height="100%" fill="url(#${id})"/>`,
+      );
+    }
 
     for (const entry of Turtle.sceneEntries) {
       const style = entry.style;
@@ -386,7 +419,7 @@ export class Turtle {
         const begin = (Math.max(0, segBeginMs) / 1000).toFixed(3);
         const dur = (Math.max(1, segDurationMs) / 1000).toFixed(3);
 
-        paths.push(
+        turtleLayer(entry.turtleId).push(
           [
             `<path d="${d}" fill="none" stroke="${escapeXml(style.stroke)}" stroke-width="${style.strokeWidth}" stroke-linecap="${linecap}" stroke-linejoin="${linejoin}" stroke-dasharray="${dash}" stroke-dashoffset="${dash}">`,
             `<animate attributeName="stroke-dashoffset" from="${dash}" to="0" begin="${begin}s" dur="${dur}s" fill="freeze" />`,
@@ -394,7 +427,7 @@ export class Turtle {
           ].join(''),
         );
       } else {
-        paths.push(
+        turtleLayer(entry.turtleId).push(
           `<path d="${d}" fill="none" stroke="${escapeXml(style.stroke)}" stroke-width="${style.strokeWidth}" stroke-linecap="${linecap}" stroke-linejoin="${linejoin}" />`,
         );
       }
@@ -436,7 +469,7 @@ export class Turtle {
           const beginSec = (Math.max(0, beginMs) / 1000).toFixed(3);
           const durSec = (Math.max(1, runDurMs) / 1000).toFixed(3);
 
-          mobileShapes.push(
+          turtleLayer(turtleId).push(
             [
               `<g opacity="0">`,
               `${shapeSvg}`,
@@ -452,7 +485,6 @@ export class Turtle {
     }
 
     const drawnIds = new Set<number>(Turtle.sceneEntries.map((e) => e.turtleId));
-    const finalHeads: string[] = [];
 
     for (const head of Turtle.headsById.values()) {
       if (!drawnIds.has(head.turtleId)) continue;
@@ -466,7 +498,7 @@ export class Turtle {
       const shapeSvg = buildShapeSvg(style.shape, style.shapeSize, style.stroke, style.strokeWidth);
 
       if (shapeSvg !== '') {
-        finalHeads.push(
+        turtleLayer(head.turtleId).push(
           `<g transform="translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${angleDeg.toFixed(2)})">${shapeSvg}</g>`,
         );
       }
@@ -475,9 +507,7 @@ export class Turtle {
     return [
       `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img">`,
       `<rect width="100%" height="100%" fill="${escapeXml(background)}" />`,
-      ...paths,
-      ...mobileShapes,
-      ...finalHeads,
+      ...Array.from(layers).sort(([a], [b]) => a - b).map(([, items]) => items.join('\n')),
       '</svg>',
     ].join('\n');
   }
@@ -489,6 +519,7 @@ export class Turtle {
    */
   private static defaultStyle(): Required<TurtleStyle> {
     return {
+      zIndex: 0,
       stroke: 'currentColor',
       strokeWidth: 2,
       durationMs: 1200,

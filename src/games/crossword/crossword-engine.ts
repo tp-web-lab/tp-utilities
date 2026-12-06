@@ -3,6 +3,7 @@
  * @summary Core crossword game engine.
  */
 
+import { bindGridNavigation, gridInput } from '../grid-navigation.js';
 import { Board } from '../../board/board.js';
 import { parseCrossword } from './crossword-parser.js';
 import type {
@@ -199,52 +200,8 @@ export class CrosswordEngine {
             this.toggleOrientation();
           });
 
-          input.addEventListener('input', (event) => {
-            const target = event.target as HTMLInputElement;
-            const raw = target.value.trim();
-            const lastChar = raw === '' ? '' : raw.charAt(raw.length - 1);
-            const value =
-              lastChar === ''
-                ? ''
-                : this.silentBlackCells && lastChar === '#'
-                  ? '#'
-                  : lastChar
-                      .normalize('NFD')
-                      .replace(/[\u0300-\u036f]/g, '')
-                      .toUpperCase();
-
-            if (value !== '' && value !== '#' && !/[A-Z]/.test(value)) {
-              target.value = '';
-              this.setCell(row, col, '');
-              return;
-            }
-
-            // Compute next cell before setCell so we can arm the flag before
-            // renderGrid → restoreActiveCellFocus runs (which would otherwise
-            // schedule a parasitic rAF that re-focuses the current cell).
-            let next: { row: number; col: number } | null = null;
-            if (value !== '') {
-              next = this.findNextEditableCell(
-                row,
-                col,
-                this.orientation === 'across' ? 0 : 1,
-                this.orientation === 'across' ? 1 : 0,
-              );
-              if (next) {
-                this.suppressRestoreFocusOnce = true;
-              }
-            }
-
-            if (this.revealIncorrect) {
-              this.hideIncorrectCells();
-            }
-
-            this.setCell(row, col, value);
-
-            if (next) {
-              this.activeCell = next;
-              this.setActiveCell(next.row, next.col, true);
-            }
+          input.addEventListener('input', () => {
+            this.enterLetter(row, col, input.value);
           });
         }
 
@@ -539,68 +496,87 @@ export class CrosswordEngine {
     };
   }
 
+  /** Applies a typed value with the same editing and focus rules as the grid. */
+  enterLetter(row: number, col: number, text: string): void {
+    const target = gridInput(this.gridElement, row, col);
+    if (!target || target.readOnly) return;
+    const raw = text.trim();
+    const lastChar = raw === '' ? '' : raw.charAt(raw.length - 1);
+    const value =
+      lastChar === ''
+        ? ''
+        : this.silentBlackCells && lastChar === '#'
+          ? '#'
+          : lastChar
+              .normalize('NFD')
+              .replace(/[\u0300-\u036f]/g, '')
+              .toUpperCase();
+
+    if (value !== '' && value !== '#' && !/[A-Z]/.test(value)) {
+      target.value = '';
+      this.setCell(row, col, '');
+      return;
+    }
+
+    // Compute next cell before setCell so we can arm the flag before
+    // renderGrid → restoreActiveCellFocus runs (which would otherwise
+    // schedule a parasitic rAF that re-focuses the current cell).
+    let next: { row: number; col: number } | null = null;
+    if (value !== '') {
+      next = this.findNextEditableCell(
+        row,
+        col,
+        this.orientation === 'across' ? 0 : 1,
+        this.orientation === 'across' ? 1 : 0,
+      );
+      if (next) {
+        this.suppressRestoreFocusOnce = true;
+      }
+    }
+
+    if (this.revealIncorrect) {
+      this.hideIncorrectCells();
+    }
+
+    this.setCell(row, col, value);
+
+    if (next) {
+      this.activeCell = next;
+      this.setActiveCell(next.row, next.col, true);
+    }
+  }
+
+  /** Moves focus to the next editable cell along a row or column. */
+  moveFocus(row: number, col: number, rowStep: number, colStep: number): void {
+    if (!gridInput(this.gridElement, row, col) ||
+        !Number.isInteger(rowStep) || !Number.isInteger(colStep) ||
+        Math.abs(rowStep) + Math.abs(colStep) !== 1) return;
+    if (this.revealIncorrect) this.hideIncorrectCells();
+    this.moveByDirection(row, col, rowStep, colStep);
+  }
+  /** Applies the grid's deletion rules at the given cell. */
+  eraseCell(row: number, col: number, backward = false): void {
+    const input = gridInput(this.gridElement, row, col);
+    if (!input || (!backward && input.readOnly)) return;
+    if (!backward) {
+      this.setCell(row, col, '');
+      this.setActiveCell(row, col, true);
+      return;
+    }
+    if (input.value) {
+      this.setCell(row, col, '');
+      this.moveFromCellByOrientation(row, col, -1);
+      return;
+    }
+    const previous = this.getAdjacentEditableCellInOrientation(row, col, -1);
+    if (previous) this.setCell(previous.row, previous.col, '');
+  }
+
   private attachKeyboardNavigation(gridContainer: HTMLElement): void {
     if (gridContainer.dataset.crosswordNavAttached === 'true') return;
     gridContainer.dataset.crosswordNavAttached = 'true';
 
-    gridContainer.addEventListener('keydown', (event) => {
-      if (!(event.target instanceof HTMLInputElement)) return;
-
-      const key = event.key;
-      const row = Number.parseInt(event.target.dataset.row ?? '0', 10);
-      const col = Number.parseInt(event.target.dataset.col ?? '0', 10);
-
-      if (key === 'Delete') {
-        event.preventDefault();
-        if (event.target.readOnly) return;
-        this.setCell(row, col, '');
-        this.setActiveCell(row, col, true);
-        return;
-      }
-
-      if (key === 'Backspace') {
-        event.preventDefault();
-
-        if (event.target.value !== '') {
-          this.setCell(row, col, '');
-          this.moveFromCellByOrientation(row, col, -1);
-          return;
-        }
-
-        const previous = this.getAdjacentEditableCellInOrientation(row, col, -1);
-        if (!previous) return;
-
-        this.setCell(previous.row, previous.col, '');
-        return;
-      }
-
-      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key)) {
-        return;
-      }
-
-      event.preventDefault();
-
-      if (this.revealIncorrect) {
-        this.hideIncorrectCells();
-      }
-
-      switch (key) {
-        case 'ArrowLeft':
-          this.moveByDirection(row, col, 0, -1);
-          return;
-        case 'ArrowRight':
-          this.moveByDirection(row, col, 0, 1);
-          return;
-        case 'ArrowUp':
-          this.moveByDirection(row, col, -1, 0);
-          return;
-        case 'ArrowDown':
-          this.moveByDirection(row, col, 1, 0);
-          return;
-        default:
-          return;
-      }
-    });
+    bindGridNavigation(gridContainer, this.moveFocus.bind(this), this.eraseCell.bind(this));
   }
 
   private moveByDirection(row: number, col: number, dr: number, dc: number): void {

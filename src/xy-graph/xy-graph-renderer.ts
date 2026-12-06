@@ -533,7 +533,7 @@ function renderLegend(diagram: XYGraphDiagram, curves: SampledCurve[]): string {
 				.join("");
 
 			return `
-        <g data-xy-legend data-xy-object="${escapeHtml(curve.label)}">
+        <g data-xy-legend="" data-xy-object="${escapeHtml(curve.label)}">
           <title>${escapeHtml(legendLabel)}</title>
           <line
             x1="${LEGEND.x}"
