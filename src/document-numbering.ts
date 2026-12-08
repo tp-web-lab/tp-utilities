@@ -1,22 +1,22 @@
 /** Automatic document counters shared by the TP markup parsers. No presentation styles. */
 export interface NumberingRule {
+	/** Optional CSS selector for objects participating in this series. */
+	selector?: string;
+	/** Heading level that scopes the counter; false keeps one sequence for the page. */
+	within?: 1 | 2 | 3 | 4 | 5 | 6 | false;
 	enabled?: boolean;
 	start?: number | number[];
 	maxLevel?: number;
 	label?: string;
 	prefix?: string;
 }
-export type NumberingConfig = Partial<
-	Record<
-		"section" | "figure" | "table" | "code" | "exercise" | "example",
-		NumberingRule
-	>
->;
+export type NumberingConfig = Partial<Record<string, NumberingRule>>;
 const kinds = [
 	"section",
 	"figure",
 	"table",
 	"code",
+	"equation",
 	"exercise",
 	"example",
 ] as const;
@@ -30,10 +30,36 @@ const counters = [
 ];
 const positive = (n: unknown, fallback = 1): number =>
 	Number.isSafeInteger(Number(n)) && Number(n) > 0 ? Number(n) : fallback;
+/** Reads named series from a document declaration. Declaring a rule enables it. */
+export function namedNumbering(value: unknown): NumberingConfig {
+	const result: NumberingConfig = Object.create(null);
+	if (value === undefined) return result;
+	if (!value || typeof value !== "object" || Array.isArray(value))
+		throw new TypeError("Numbering must be a mapping of series names to rules");
+	for (const [kind, rule] of Object.entries(value)) {
+		if (
+			!/^[a-z][a-z0-9-]*$/.test(kind) ||
+			Object.hasOwn(Object.prototype, kind)
+		)
+			throw new TypeError(`Invalid numbering series: ${kind}`);
+		if (!rule || typeof rule !== "object" || Array.isArray(rule))
+			throw new TypeError(`Expected a numbering rule for ${kind}`);
+		if (
+			rule.selector !== undefined &&
+			(typeof rule.selector !== "string" ||
+				!rule.selector.trim() ||
+				kind === "section" ||
+				kind === "equation")
+		)
+			throw new TypeError(`Invalid object selector for ${kind}`);
+		result[kind] = { ...rule, enabled: rule.enabled ?? true };
+	}
+	return result;
+}
 export function markdownNumbering(
 	attributes: Record<string, unknown>,
 ): NumberingConfig {
-	const result: NumberingConfig = {};
+	const result = namedNumbering(attributes.numbering);
 	for (const kind of kinds) {
 		const rule = attributes[`${kind}Numbering`] as NumberingRule | undefined;
 		if (
@@ -58,6 +84,11 @@ export function readNumbering(root: ParentNode): NumberingConfig | undefined {
 }
 /** Remove generated labels, retaining authored caption and heading contents. */
 export function clearNumbering(root: ParentNode): void {
+	for (const object of root.querySelectorAll("[data-tp-numbering-attribute]")) {
+		const name = object.getAttribute("data-tp-numbering-attribute");
+		if (name === "number" || name === "label") object.removeAttribute(name);
+		object.removeAttribute("data-tp-numbering-attribute");
+	}
 	for (const object of root.querySelectorAll("[data-tp-numbering-title]"))
 		object.removeAttribute("data-tp-numbering-title");
 	for (const marker of root.querySelectorAll("[data-tp-numbering-generated]"))
@@ -67,20 +98,21 @@ export function clearNumbering(root: ParentNode): void {
 	))
 		meta.remove();
 }
+/** Counters at a page boundary in an ordered publication. */
+export interface DocumentNumberingState {
+	appendices?: number;
+	appendixLabel?: string;
+	levels?: number[];
+	scopes?: string[];
+	next?: Record<string, number>;
+}
 export function applyDocumentNumbering(
 	root: ParentNode,
 	initialConfig?: NumberingConfig,
+	state?: DocumentNumberingState,
 ): void {
 	let config = initialConfig;
 	// This function is self-contained so the same implementation can run in exported HTML.
-	const kinds = [
-		"section",
-		"figure",
-		"table",
-		"code",
-		"exercise",
-		"example",
-	] as const;
 	const positive = (n: unknown, fallback = 1): number =>
 		Number.isSafeInteger(Number(n)) && Number(n) > 0 ? Number(n) : fallback;
 	if (!config) {
@@ -95,7 +127,13 @@ export function applyDocumentNumbering(
 			}
 		}
 	}
-	if (!config || !kinds.some((k) => config?.[k]?.enabled)) return;
+	if (!config || !Object.values(config ?? {}).some((rule) => rule?.enabled))
+		return;
+	for (const object of root.querySelectorAll("[data-tp-numbering-attribute]")) {
+		const name = object.getAttribute("data-tp-numbering-attribute");
+		if (name === "number" || name === "label") object.removeAttribute(name);
+		object.removeAttribute("data-tp-numbering-attribute");
+	}
 	for (const object of root.querySelectorAll("[data-tp-numbering-title]"))
 		object.removeAttribute("data-tp-numbering-title");
 	for (const node of root.querySelectorAll(
@@ -108,83 +146,179 @@ export function applyDocumentNumbering(
 	meta.content.textContent = JSON.stringify(config);
 	root.prepend(meta);
 	const heading = config.section;
-	if (heading?.enabled) {
-		const rawMax = Number(heading.maxLevel);
-		const max = Math.min(6, Math.max(1, Number.isInteger(rawMax) ? rawMax : 6));
-		const candidate = Array.isArray(heading.start)
-			? heading.start
-			: [positive(heading.start)];
-		const start =
-			candidate.length > 0 &&
-			candidate.length <= max &&
-			candidate.every((n) => Number.isSafeInteger(n) && n > 0)
-				? candidate
-				: [1];
-		const values = Array.from(
+	const rawMax = Number(heading?.maxLevel);
+	const max = Math.min(6, Math.max(1, Number.isInteger(rawMax) ? rawMax : 6));
+	const candidate = Array.isArray(heading?.start)
+		? heading?.start
+		: [positive(heading?.start)];
+	const start =
+		candidate.length > 0 &&
+		candidate.length <= max &&
+		candidate.every((n) => Number.isSafeInteger(n) && n > 0)
+			? candidate
+			: [1];
+	const values =
+		state?.levels?.slice() ??
+		Array.from(
 			{ length: 6 },
 			(_, i) => positive(start[i], 0) - (i === start.length - 1 ? 1 : 0),
 		);
-		for (const h of root.querySelectorAll("h1,h2,h3,h4,h5,h6")) {
-			const level = Number(h.localName[1]);
-			if (level > max || h.classList.contains("unnumbered")) continue;
-			values[level - 1] = (values[level - 1] || 0) + 1;
-			values.fill(0, level);
-			const number =
-				(heading.prefix || "") +
-				values
-					.slice(0, level)
-					.filter((v) => v > 0)
-					.join(".");
-			const span = doc.createElement("span");
-			span.setAttribute("data-section-number", "");
-			span.setAttribute("data-tp-numbering-generated", "section");
-			span.textContent = `${number} `;
-			h.prepend(span);
+	const headingSelector = "h1,h2,h3,h4,h5,h6";
+	const formulaSelector =
+		'[data-mathjax-display="true"], div.math, math[display="block"], tp-math[displaystyle]';
+	let appendices = state?.appendices ?? 0;
+	let appendixLabel = state?.appendixLabel ?? "";
+	const scopes: string[] = state?.scopes?.slice() ?? [];
+	const next = new Map(Object.entries(state?.next ?? {}));
+	const objectNumber = (
+		kind: string,
+		rule: NumberingRule,
+		target: Element,
+	): string => {
+		const level = rule.within ?? 1;
+		const scope = level && scopes.slice(0, level).filter(Boolean).at(-1);
+		const value = positive(
+			target.getAttribute("data-number"),
+			next.get(kind) ?? positive(rule.start),
+		);
+		next.set(kind, value + 1);
+		return (rule.prefix ?? "") + (scope ? `${scope}.` : "") + value;
+	};
+	const referenceNumbers = new Map<string, string>();
+	const selectors = new Map<Element, string>();
+	for (const [kind, rule] of Object.entries(config)) {
+		if (!rule?.enabled) continue;
+
+		if (rule.selector) {
+			for (const element of root.querySelectorAll(rule.selector)) {
+				if (!selectors.has(element)) selectors.set(element, kind);
+			}
 		}
 	}
-	const next = {
-		figure: positive(config.figure?.start),
-		table: positive(config.table?.start),
-		code: positive(config.code?.start),
-		exercise: positive(config.exercise?.start),
-		example: positive(config.example?.start),
-	};
-	for (const object of root.querySelectorAll(
-		'figure,table,[data-numbering="exercise"],[data-numbering="example"]',
-	)) {
+	const targets = selectors.size
+		? "*"
+		: [headingSelector, formulaSelector, "figure,table,[data-numbering]"].join(
+				",",
+			);
+	for (const object of root.querySelectorAll(targets)) {
+		if (object.closest("[data-tp-numbering-generated]")) continue;
+		if (
+			object.matches(headingSelector) &&
+			!object.classList.contains("unnumbered")
+		) {
+			const level = Number(object.localName[1]);
+			values[level - 1] = (values[level - 1] || 0) + 1;
+			values.fill(0, level);
+			if (level === 1) {
+				appendixLabel = "";
+				if (object.hasAttribute("data-appendix")) {
+					let n = ++appendices;
+					while (n > 0) {
+						n--;
+						appendixLabel = String.fromCharCode(65 + (n % 26)) + appendixLabel;
+						n = Math.floor(n / 26);
+					}
+				}
+			}
+			const number =
+				(heading?.prefix || "") +
+				values
+					.slice(0, level)
+					.map((v, i) => (i === 0 && appendixLabel ? appendixLabel : v))
+					.filter(Boolean)
+					.join(".");
+			scopes.length = level;
+			scopes[level - 1] = number;
+			for (const [kind, rule] of Object.entries(config)) {
+				const within = rule?.within ?? 1;
+				if (within && level <= within) next.delete(kind);
+			}
+			if (heading?.enabled && level <= max) {
+				const span = doc.createElement("span");
+				span.setAttribute("data-section-number", "");
+				span.setAttribute("data-tp-numbering-generated", "section");
+				span.textContent = `${number} `;
+				object.prepend(span);
+			}
+		}
+		const equation = config.equation;
+		if (equation?.enabled && object.matches(formulaSelector)) {
+			const formula = object;
+			if (
+				formula.closest("pre, code, tp-equanum, .unnumbered") ||
+				formula.parentElement?.closest(formulaSelector)
+			)
+				continue;
+			const tex =
+				formula.getAttribute("data-mathjax-tex") ??
+				formula.getAttribute("value") ??
+				formula.textContent ??
+				"";
+			if (/\\tag\*?\s*\{/.test(tex)) continue;
+			const number = objectNumber("equation", equation, formula);
+			// MathJax replaces the formula's children. Keep its number outside.
+			const marker = doc.createElement("span");
+			marker.setAttribute("data-object-number", "equation");
+			marker.setAttribute("data-tp-numbering-generated", "equation");
+			marker.textContent = `${equation.label ? `${equation.label} ` : ""}(${number})`;
+			formula.after(marker);
+			continue;
+		}
 		const declared = object.getAttribute("data-numbering");
-		const custom = declared === "exercise" || declared === "example";
-		const question = custom && object.localName.endsWith("-question");
-		const caption = custom
-			? (object.querySelector(":scope > [data-numbering-caption]") ?? object)
-			: object.querySelector(":scope > caption,:scope > figcaption");
+		let kind =
+			declared &&
+			(Object.hasOwn(config, declared) ||
+				[
+					"section",
+					"equation",
+					"exercise",
+					"example",
+					"figure",
+					"table",
+					"code",
+				].includes(declared))
+				? declared
+				: selectors.get(object);
+		if (!kind) {
+			if (!object.matches("figure,table")) continue;
+			kind =
+				object.localName === "table"
+					? "table"
+					: object.querySelector(":scope > pre")
+						? "code"
+						: "figure";
+		}
+		if (kind === "section" || kind === "equation") continue;
+		const rule = config[kind];
+		if (!rule?.enabled) continue;
+		const custom = !["figure", "table", "code"].includes(kind);
+		const caption =
+			object.querySelector(
+				":scope > [data-numbering-caption],:scope > caption,:scope > figcaption",
+			) ?? (custom || selectors.has(object) ? object : null);
 		if (
 			!caption ||
 			object.classList.contains("unnumbered") ||
 			caption.classList.contains("unnumbered")
 		)
 			continue;
-		const kind =
-			declared === "figure" ||
-			declared === "table" ||
-			declared === "code" ||
-			declared === "exercise" ||
-			declared === "example"
-				? declared
-				: object.localName === "table"
-					? "table"
-					: object.querySelector(":scope > pre")
-						? "code"
-						: "figure";
-		const rule = config[kind];
-		if (!rule?.enabled) continue;
-		const value = positive(object.getAttribute("data-number"), next[kind]);
-		next[kind] = value + 1;
+		const question = custom && object.localName.endsWith("-question");
+		const value = objectNumber(kind, rule, object);
+		if (object.matches("tp-equanum, tp-biblio")) {
+			const isEquation = object.localName === "tp-equanum";
+			const attribute = isEquation ? "number" : "label";
+			if (!object.hasAttribute(attribute)) {
+				object.setAttribute(attribute, isEquation ? value : `[${value}]`);
+				object.setAttribute("data-tp-numbering-attribute", attribute);
+			}
+			continue;
+		}
+		if (object.id) referenceNumbers.set(object.id, value);
 		const label = rule.label ?? kind[0].toUpperCase() + kind.slice(1);
 		const marker = doc.createElement("span");
 		marker.setAttribute("data-object-number", kind);
 		marker.setAttribute("data-tp-numbering-generated", kind);
-		marker.textContent = `${(label ? `${label} ` : "") + (rule.prefix || "") + value}. `;
+		marker.textContent = `${(label ? `${label} ` : "") + value}. `;
 		if (custom)
 			object.setAttribute(
 				"data-tp-numbering-title",
@@ -198,6 +332,15 @@ export function applyDocumentNumbering(
 				?.replaceChildren(doc.createTextNode(label));
 			continue;
 		}
+		// Components own their children and may replace them while rendering.
+		if (
+			caption === object &&
+			(object.localName.includes("-") ||
+				object.matches("img, input, video, audio, canvas"))
+		) {
+			object.before(marker);
+			continue;
+		}
 		const first = caption.firstElementChild;
 		if (
 			first?.localName === "p" &&
@@ -207,6 +350,28 @@ export function applyDocumentNumbering(
 		)
 			first.prepend(marker);
 		else caption.prepend(marker);
+		if (custom && caption !== object)
+			object.setAttribute(
+				"data-tp-numbering-title",
+				caption.textContent?.trim() ?? "",
+			);
+	}
+	for (const reference of root.querySelectorAll("[data-numbering-ref]")) {
+		const value = referenceNumbers.get(
+			reference.getAttribute("data-numbering-ref") ?? "",
+		);
+		if (value === undefined) continue;
+		const marker = doc.createElement("span");
+		marker.setAttribute("data-tp-numbering-generated", "reference");
+		marker.textContent = ` ${value}`;
+		reference.append(marker);
+	}
+	if (state) {
+		state.appendices = appendices;
+		state.appendixLabel = appendixLabel;
+		state.levels = values;
+		state.scopes = scopes;
+		state.next = Object.fromEntries(next);
 	}
 }
 export function numberDocumentHtml(
@@ -214,7 +379,7 @@ export function numberDocumentHtml(
 	config?: NumberingConfig,
 ): string {
 	if (
-		!kinds.some((k) => config?.[k]?.enabled) &&
+		!Object.values(config ?? {}).some((rule) => rule?.enabled) &&
 		!html.includes("data-tp-numbering")
 	)
 		return html;
@@ -229,21 +394,39 @@ export function numberingPreamble(
 	language: string,
 ): string {
 	const lines: string[] = [];
+	// Preserve the established native syntax for built-ins and carry named rules
+	// in one declaration, including selectors on existing object counters.
+	const named = Object.fromEntries(
+		Object.entries(config).filter(
+			([kind, rule]) =>
+				rule?.enabled &&
+				(rule.within !== undefined ||
+					rule.selector ||
+					(kind === "equation" &&
+						(language === "latex" || language === "asciidoc")) ||
+					!kinds.some((builtin) => builtin === kind)),
+		),
+	);
+	const hasNamed = Object.keys(named).length > 0;
+	const json = JSON.stringify(named);
 	if (language === "markdown") {
 		for (const kind of kinds) {
 			const r = config[kind];
-			if (!r?.enabled) continue;
+			if (!r?.enabled || Object.hasOwn(named, kind)) continue;
 			lines.push(`${kind}Numbering:`, "  enabled: true");
 			for (const key of ["start", "maxLevel", "label", "prefix"] as const)
 				if (r[key] !== undefined)
 					lines.push(`  ${key}: ${JSON.stringify(r[key])}`);
 		}
+		if (hasNamed) lines.push(`numbering: ${json}`);
 		return `---\n${lines.join("\n")}\n---\n\n`;
 	}
 	if (language === "asciidoc") {
+		if (hasNamed) lines.push(`:tp-numbering: ${json}`);
 		for (const kind of kinds) {
+			if (kind === "equation") continue;
 			const r = config[kind];
-			if (!r?.enabled) continue;
+			if (!r?.enabled || Object.hasOwn(named, kind)) continue;
 			if (kind === "section")
 				lines.push(
 					":sectnums:",
@@ -261,9 +444,10 @@ export function numberingPreamble(
 		return `${lines.join("\n")}\n\n`;
 	}
 	if (language === "restructuredtext") {
+		if (hasNamed) lines.push(`.. tp-numbering:: ${json}`, "");
 		for (const kind of kinds) {
 			const r = config[kind];
-			if (!r?.enabled) continue;
+			if (!r?.enabled || Object.hasOwn(named, kind)) continue;
 			if (kind === "section")
 				lines.push(
 					".. sectnum::",
@@ -275,7 +459,7 @@ export function numberingPreamble(
 				lines.push(
 					`.. ${kind}-numbering::`,
 					`   :start: ${r.start ?? 1}`,
-					`   :label: ${JSON.stringify(r.label ?? kind[0].toUpperCase() + kind.slice(1))}`,
+					`   :label: ${JSON.stringify(r.label ?? (kind === "equation" ? "" : kind[0].toUpperCase() + kind.slice(1)))}`,
 					`   :prefix: ${JSON.stringify(r.prefix ?? "")}`,
 					"",
 				);
@@ -283,6 +467,7 @@ export function numberingPreamble(
 		return `${lines.join("\n")}\n`;
 	}
 	if (language === "latex") {
+		if (hasNamed) lines.push(`% tp-numbering: ${json}`);
 		const r = config.section;
 		if (r?.enabled) {
 			lines.push(`\\setcounter{secnumdepth}{${(r.maxLevel ?? 6) - 1}}`);
@@ -301,7 +486,7 @@ export function numberingPreamble(
 			"example",
 		] as const) {
 			const r = config[kind];
-			if (!r?.enabled) continue;
+			if (!r?.enabled || Object.hasOwn(named, kind)) continue;
 			const name = kind === "code" ? "lstlisting" : kind;
 			if (kind === "exercise" || kind === "example")
 				lines.push(
@@ -345,12 +530,22 @@ export function extractNativeNumbering(
 		const id = literals.push(block) - 1;
 		return `TPNUMBERINGLITERAL${id}END`;
 	});
+	const declaration = {
+		asciidoc: /^:tp-numbering:[ \t]*(.+)$/gm,
+		restructuredtext: /^\.\. tp-numbering::[ \t]*(.+)$/gm,
+		latex: /^%[ \t]*tp-numbering:[ \t]*(.+)$/gm,
+	}[language];
+	const config: NumberingConfig = Object.create(null);
+	if (declaration)
+		source = source.replace(declaration, (_line, json) => {
+			Object.assign(config, namedNumbering(JSON.parse(json)));
+			return "";
+		});
 	if (language === "latex")
 		source = source.replace(
 			/(?<!\\)%[^\n]*/g,
 			(block) => `TPNUMBERINGLITERAL${literals.push(block) - 1}END`,
 		);
-	const config: NumberingConfig = {};
 	let headingStates: boolean[] | undefined;
 	if (language === "asciidoc") {
 		source = source.replace(
@@ -389,19 +584,12 @@ export function extractNativeNumbering(
 	}
 	if (language === "restructuredtext") {
 		source = source.replace(
-			/^\.\. (sectnum|figure-numbering|table-numbering|code-numbering|exercise-numbering|example-numbering)::[^\n]*\n((?:[ \t]+[^\n]*\n|[ \t]*\n)*)/gm,
+			/^\.\. (sectnum|figure-numbering|table-numbering|code-numbering|equation-numbering|exercise-numbering|example-numbering)::[^\n]*(?:\n|$)((?:[ \t]+[^\n]*\n|[ \t]*\n)*)/gm,
 			(_all, name, body) => {
 				const kind =
 					name === "sectnum"
 						? "section"
-						: (name.split("-")[0] as
-								| "figure"
-								| "table"
-								| "exercise"
-								| "example"
-								| "code"
-								| "exercise"
-								| "example");
+						: (name.split("-")[0] as keyof NumberingConfig);
 				const r: NumberingRule = { enabled: true };
 				config[kind] = r;
 				for (const m of body.matchAll(
@@ -495,14 +683,12 @@ export function extractNativeNumbering(
 	if (language === "latex")
 		source = source.replace(
 			/\\counterwithout\{(figure|table|lstlisting|exercise|example)\}\{chapter\}/g,
-			(all, name) =>
-				config[
-					name === "lstlisting"
-						? "code"
-						: (name as "figure" | "table" | "exercise" | "example")
-				]?.enabled
-					? ""
-					: all,
+			(all, name) => {
+				const rule = config[name === "lstlisting" ? "code" : name];
+				if (!rule?.enabled) return all;
+				rule.within = false;
+				return "";
+			},
 		);
 	source = source.replace(
 		/TPNUMBERINGLITERAL(\d+)END/g,
@@ -513,5 +699,5 @@ export function extractNativeNumbering(
 
 /** Standalone HTML rerendering, including DOM insertions; no remote dependency or styles. */
 export function numberingRuntimeSource(): string {
-	return `(()=>{const apply=${applyDocumentNumbering.toString()};const root=document.body;const options={childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["class","data-number","data-numbering"]};const observer=new MutationObserver(()=>{observer.disconnect();apply(root);observer.observe(root,options);});apply(root);observer.observe(root,options);})();`;
+	return `(()=>{const apply=${applyDocumentNumbering.toString()};const root=document.body;const options={childList:true,subtree:true,characterData:true,attributes:true};const observer=new MutationObserver(()=>{observer.disconnect();apply(root);observer.observe(root,options);});apply(root);observer.observe(root,options);})();`;
 }
