@@ -168,6 +168,18 @@ export function applyDocumentNumbering(
 		'[data-mathjax-display="true"], div.math, math[display="block"], tp-math[displaystyle]';
 	let appendices = state?.appendices ?? 0;
 	let appendixLabel = state?.appendixLabel ?? "";
+	// An h2 appendix starts a chapter-local outline without advancing book appendices.
+	let localAppendices = 0;
+	let localLabel = "";
+	const alphabetic = (n: number): string => {
+		let label = "";
+		while (n > 0) {
+			n--;
+			label = String.fromCharCode(65 + (n % 26)) + label;
+			n = Math.floor(n / 26);
+		}
+		return label;
+	};
 	const scopes: string[] = state?.scopes?.slice() ?? [];
 	const next = new Map(Object.entries(state?.next ?? {}));
 	const objectNumber = (
@@ -184,7 +196,7 @@ export function applyDocumentNumbering(
 		next.set(kind, value + 1);
 		return (rule.prefix ?? "") + (scope ? `${scope}.` : "") + value;
 	};
-	const referenceNumbers = new Map<string, string>();
+	const referenceNumbers = new Map<string, { number: string; label: string }>();
 	const selectors = new Map<Element, string>();
 	for (const [kind, rule] of Object.entries(config)) {
 		if (!rule?.enabled) continue;
@@ -207,33 +219,31 @@ export function applyDocumentNumbering(
 			!object.classList.contains("unnumbered")
 		) {
 			const level = Number(object.localName[1]);
-			values[level - 1] = (values[level - 1] || 0) + 1;
-			values.fill(0, level);
+			const appendix = object.hasAttribute("data-appendix");
 			if (level === 1) {
-				appendixLabel = "";
-				if (object.hasAttribute("data-appendix")) {
-					let n = ++appendices;
-					while (n > 0) {
-						n--;
-						appendixLabel = String.fromCharCode(65 + (n % 26)) + appendixLabel;
-						n = Math.floor(n / 26);
-					}
-				}
+				appendixLabel = appendix ? alphabetic(++appendices) : "";
+				localAppendices = 0;
+				localLabel = "";
+			} else if (level === 2) {
+				localLabel = appendix ? alphabetic(++localAppendices) : "";
+				if (localLabel && localLabel === appendixLabel)
+					localLabel = alphabetic(++localAppendices);
 			}
+			if (level !== 2 || !localLabel)
+				values[level - 1] = (values[level - 1] || 0) + 1;
+			values.fill(0, level);
+			const outline = localLabel
+				? [localLabel, ...values.slice(2, level)]
+				: [appendixLabel || values[0], ...values.slice(1, level)];
 			const number =
-				(heading?.prefix || "") +
-				values
-					.slice(0, level)
-					.map((v, i) => (i === 0 && appendixLabel ? appendixLabel : v))
-					.filter(Boolean)
-					.join(".");
+				(heading?.prefix || "") + outline.filter(Boolean).join(".");
 			scopes.length = level;
 			scopes[level - 1] = number;
 			for (const [kind, rule] of Object.entries(config)) {
 				const within = rule?.within ?? 1;
 				if (within && level <= within) next.delete(kind);
 			}
-			if (heading?.enabled && level <= max) {
+			if (heading?.enabled && level <= max + (localLabel ? 1 : 0)) {
 				const span = doc.createElement("span");
 				span.setAttribute("data-section-number", "");
 				span.setAttribute("data-tp-numbering-generated", "section");
@@ -313,8 +323,8 @@ export function applyDocumentNumbering(
 			}
 			continue;
 		}
-		if (object.id) referenceNumbers.set(object.id, value);
 		const label = rule.label ?? kind[0].toUpperCase() + kind.slice(1);
+		if (object.id) referenceNumbers.set(object.id, { number: value, label });
 		const marker = doc.createElement("span");
 		marker.setAttribute("data-object-number", kind);
 		marker.setAttribute("data-tp-numbering-generated", kind);
@@ -363,7 +373,9 @@ export function applyDocumentNumbering(
 		if (value === undefined) continue;
 		const marker = doc.createElement("span");
 		marker.setAttribute("data-tp-numbering-generated", "reference");
-		marker.textContent = ` ${value}`;
+		marker.textContent = reference.textContent?.trim()
+			? ` ${value.number}`
+			: `${value.label ? `${value.label} ` : ""}${value.number}`;
 		reference.append(marker);
 	}
 	if (state) {
