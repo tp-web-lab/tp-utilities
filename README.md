@@ -4,6 +4,20 @@ Shared utilities library for interactive documentation and educational content.
 
 ## Modules
 
+### CDN URLs
+
+Use `tpPackageCdn` for packages whose repository publishes compiled files under
+`dist/` on the `runtime` branch. Pass a tag or commit as the second argument to
+pin a specific distribution. The helper builds a URL without checking availability
+or publishing files.
+
+```typescript
+import { tpPackageCdn } from "@tp/tp-utilities";
+
+const root = tpPackageCdn("@tp/tp-components");
+const button = new URL("components/button/button.js", root);
+```
+
 ### Board Utilities
 ```typescript
 import { Grid2D, CellValue } from 'tp-utilities/board';

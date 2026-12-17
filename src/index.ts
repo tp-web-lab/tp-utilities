@@ -27,3 +27,5 @@ export {
 } from "./table-widths.js";
 // Main index file - use sub-module imports instead
 export { reportToolLoaded, toolLoadedScript } from "./tool-loading.js";
+
+export { tpPackageCdn } from "./package-cdn.js";
