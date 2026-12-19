@@ -52,6 +52,7 @@ function validateSegment(
   }
 }
 
+/** Check digit constraints in horizontal and vertical runs. */
 export function validateYakazu(cells: YakazuCell[][]): YakazuValidationResult {
   const conflicts = new Map<string, YakazuValidationResult['conflicts'][number]>();
   const colCount = cells[0]?.length ?? 0;

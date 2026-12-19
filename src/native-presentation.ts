@@ -14,6 +14,7 @@ const decode = (value: string) =>
 		(_all, key: string) =>
 			({ quot: '"', amp: "&", lt: "<", gt: ">", "#39": "'" })[key as "amp"],
 	);
+/** Recognized list presentation options. */
 export const listOptionNames = [
 	"list-label",
 	"list-start",
@@ -25,6 +26,7 @@ export const listOptionNames = [
 	"list-item-markup",
 	"list-item-html",
 ];
+/** Recognized image presentation options. */
 export const imageOptionNames = [
 	"image-angle",
 	"image-scale",
@@ -35,6 +37,7 @@ export const imageOptionNames = [
 	"image-transform",
 	"image-attributes",
 ];
+/** Serialize presentation options as HTML attributes. */
 export function nativeOptionAttributes(
 	options: Record<string, string>,
 ): string {
@@ -45,6 +48,7 @@ export function nativeOptionAttributes(
 function length(value: string): boolean {
 	return /^(?:0|\d+(?:\.\d+)?(?:px|pt|em|rem|ex|cm|mm|in))$/.test(value);
 }
+/** Convert image options into CSS declarations. */
 export function imageOptionStyles(options: Record<string, string>): string {
 	const parts: string[] = [];
 	if (options["image-transform"]) {

@@ -5,6 +5,7 @@
 
 import type { BinaryCell, BinaryValidationResult } from './binary-types.js';
 
+/** Compare entered digits with the stored solution, ignoring blank cells and givens. */
 export function validateBinary(cells: BinaryCell[][]): BinaryValidationResult {
   const conflicts: BinaryValidationResult['conflicts'] = [];
 

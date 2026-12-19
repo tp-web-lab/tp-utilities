@@ -102,7 +102,9 @@ export interface TurtleStyle {
 
 /** Optional square grid covering the SVG viewport at layer -1. */
 export interface TurtleGrid {
+  /** Grid background color. */
   background?: string;
+  /** Grid line color. */
   color?: string;
 }
 
@@ -164,7 +166,7 @@ type SceneEntry = {
 /**
  * Turtle constructor options.
  */
-type TurtleCtorOptions = {
+export type TurtleCtorOptions = {
   /**
    * Initial X coordinate.
    */

@@ -5,6 +5,7 @@
 
 import type { YakazuCell, YakazuDigit } from './yakazu-types.js';
 
+/** Parse rows of digits and black separators into a Yakazu grid. */
 export function parseYakazu(input: string): YakazuCell[][] {
   const lines = input.trim().split('\n').filter((line) => line.trim().length > 0);
 

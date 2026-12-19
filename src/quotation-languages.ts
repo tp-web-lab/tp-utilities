@@ -8,6 +8,7 @@ export const babelLanguages: Record<string, string> = {
 	pt: "portuguese",
 	nl: "dutch",
 };
+/** Return opening and closing marks for the language and nesting level. */
 export function quotationMarks(
 	language: string,
 	inner: boolean,

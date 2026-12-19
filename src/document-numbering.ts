@@ -4,12 +4,18 @@ export interface NumberingRule {
 	selector?: string;
 	/** Heading level that scopes the counter; false keeps one sequence for the page. */
 	within?: 1 | 2 | 3 | 4 | 5 | 6 | false;
+	/** Enable numbering for this series. */
 	enabled?: boolean;
+	/** Initial counter or starting values by heading level. */
 	start?: number | number[];
+	/** Deepest heading level to number. */
 	maxLevel?: number;
+	/** Text displayed before the number. */
 	label?: string;
+	/** Prefix attached to the counter. */
 	prefix?: string;
 }
+/** Numbering rules keyed by object kind. */
 export type NumberingConfig = Partial<Record<string, NumberingRule>>;
 const kinds = [
 	"section",
@@ -56,6 +62,7 @@ export function namedNumbering(value: unknown): NumberingConfig {
 	}
 	return result;
 }
+/** Read numbering options from Markdown front matter. */
 export function markdownNumbering(
 	attributes: Record<string, unknown>,
 ): NumberingConfig {
@@ -71,6 +78,7 @@ export function markdownNumbering(
 	}
 	return result;
 }
+/** Read the numbering template embedded in a document, if present. */
 export function readNumbering(root: ParentNode): NumberingConfig | undefined {
 	const meta = root.querySelector("template[data-tp-numbering]");
 	if (!meta) return;
@@ -100,12 +108,18 @@ export function clearNumbering(root: ParentNode): void {
 }
 /** Counters at a page boundary in an ordered publication. */
 export interface DocumentNumberingState {
+	/** Number of appendices processed so far. */
 	appendices?: number;
+	/** Label of the current appendix. */
 	appendixLabel?: string;
+	/** Heading counters ordered by depth. */
 	levels?: number[];
+	/** Current section identifiers by level. */
 	scopes?: string[];
+	/** Next counter values by series. */
 	next?: Record<string, number>;
 }
+/** Number headings and objects in place, optionally carrying counters across pages. */
 export function applyDocumentNumbering(
 	root: ParentNode,
 	initialConfig?: NumberingConfig,
@@ -386,6 +400,7 @@ export function applyDocumentNumbering(
 		state.next = Object.fromEntries(next);
 	}
 }
+/** Apply numbering to an HTML string and return the resulting markup. */
 export function numberDocumentHtml(
 	html: string,
 	config?: NumberingConfig,
@@ -526,10 +541,18 @@ const stringValue = (s: string) => {
 		return s;
 	}
 };
+/** Extract numbering directives and return the remaining markup and settings. */
 export function extractNativeNumbering(
 	input: string,
 	language: string,
-): { source: string; config: NumberingConfig; headingStates?: boolean[] } {
+): {
+	/** Source text with numbering directives removed. */
+	source: string;
+	/** Numbering rules extracted from the source. */
+	config: NumberingConfig;
+	/** Numbering switches in heading order. */
+	headingStates?: boolean[];
+} {
 	let source = input;
 	const literals: string[] = [];
 	const pattern =

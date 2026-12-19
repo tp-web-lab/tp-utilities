@@ -15,6 +15,7 @@ const DEFAULT_ITERATIONS = 4;
 const DEFAULT_ANGLE_DEG = 90;
 const DEFAULT_STEP = 10;
 
+/** Parse an L-system description into an axiom, rules and drawing settings. */
 export function parseLSystem(
   source: string,
   options: LSystemParserOptions = {},

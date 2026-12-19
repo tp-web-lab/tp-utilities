@@ -1,11 +1,19 @@
 import { nativeOptionAttributes } from "./native-presentation.js";
+/** Grouping and presentation metadata for a native figure. */
 export interface NativeFigureLayout {
+	/** Position of the figure in the group. */
 	index: number;
+	/** Positions of elements whose wrappers should be removed. */
 	unwrap?: number[];
+	/** Number of grouped items. */
 	count: number;
+	/** Whether the source includes a caption. */
 	captionPresent?: boolean;
+	/** Whether the figure appears inline. */
 	inline?: boolean;
+	/** Attributes for the figure element. */
 	attributes?: Record<string, string>;
+	/** Attributes for the caption element. */
 	caption?: Record<string, string>;
 }
 /** Metadata describes grouping only; the content remains ordinary native markup. */
@@ -85,6 +93,7 @@ export function splitNativeBlocks(html: string): string[] {
 		throw new SyntaxError("Invalid figure body");
 	return parts;
 }
+/** Build HTML for a native figure using its layout metadata. */
 export function nativeFigureHtml(html: string, source: string): string {
 	const layout = readFigureLayout(source);
 	const parts = splitNativeBlocks(html);

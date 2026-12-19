@@ -3,28 +3,37 @@
  * @summary Core binary game engine.
  */
 
+import type { CellCoord } from '../../board/board-types.js';
 import { bindGridNavigation, gridInput } from '../grid-navigation.js';
 import { Board } from '../../board/board.js';
 import { parseBinary } from './binary-parser.js';
 import { validateBinary } from './binary-rules.js';
 import type { BinaryCell, BinaryValue, BinaryValidationResult } from './binary-types.js';
 
+/** Notification of a move in the Binary puzzle. */
 export interface BinaryStateChangeEvent {
+  /** Action that triggered this notification. */
   kind: 'input' | 'undo' | 'redo' | 'assist';
+  /** Row affected by the action, when applicable. */
   row: number;
+  /** Column affected by the action, when applicable. */
   col: number;
 }
 
+/** Callbacks for the Binary engine. */
 export interface BinaryEngineOptions {
+  /** Callback invoked when the game state changes. */
   onChange?: (event: BinaryStateChangeEvent) => void;
 }
 
+/** Manage moves, history and rendering for a Binary puzzle. */
 export class BinaryEngine {
   private board: Board<BinaryValue> | null = null;
   private gridElement: HTMLElement | null = null;
   private readonly onChange?: (event: BinaryStateChangeEvent) => void;
   private activeCell: { row: number; col: number } | null = null;
   private revealIncorrect = false;
+  /** Whether input edits candidate notes. */
   noteMode = false;
   private initialPuzzle = '';
   private suppressRestoreFocusOnce = false;
@@ -33,6 +42,7 @@ export class BinaryEngine {
     this.onChange = options.onChange;
   }
 
+  /** Load a puzzle and prepare its initial state. */
   initialize(puzzle: string): void {
     const cells = parseBinary(puzzle);
     this.board = new Board(
@@ -45,6 +55,7 @@ export class BinaryEngine {
     this.activeCell = null;
   }
 
+  /** Render the current cells into the grid. */
   renderGrid(gridContainer: HTMLElement): void {
     const cells = this.getBinaryCells();
     const dimensions = this.board?.getDimensions();
@@ -134,6 +145,7 @@ export class BinaryEngine {
     if (this.gridElement) this.renderGrid(this.gridElement);
   }
 
+  /** Check the current puzzle state. */
   getValidation(): BinaryValidationResult {
     const cells = this.getBinaryCells();
     if (!cells) {
@@ -143,6 +155,7 @@ export class BinaryEngine {
     return validateBinary(cells);
   }
 
+  /** Count unfilled playable cells. */
   countEmptyCells(): number {
     const cells = this.getBinaryCells();
     if (!cells) return 0;
@@ -150,26 +163,32 @@ export class BinaryEngine {
     return cells.flat().filter((cell) => cell.value === '').length;
   }
 
+  /** Count filled cells that disagree with the solution. */
   countIncorrectCells(): number {
     return this.getValidation().conflicts.length;
   }
 
+  /** Whether incorrect entries are highlighted. */
   isShowingIncorrectCells(): boolean {
     return this.revealIncorrect;
   }
 
+  /** Whether a previous move can be undone. */
   canUndo(): boolean {
     return this.board?.canUndo() ?? false;
   }
 
+  /** Whether an undone move can be replayed. */
   canRedo(): boolean {
     return this.board?.canRedo() ?? false;
   }
 
-  getActiveCell(): { row: number; col: number } | null {
+  /** Return the selected cell coordinates or null. */
+  getActiveCell(): CellCoord | null {
     return this.activeCell ? { ...this.activeCell } : null;
   }
 
+  /** Select a cell by its row and column. */
   setActiveCell(row: number, col: number, focus = false): void {
     if (this.revealIncorrect) {
       this.hideIncorrectCells();
@@ -188,6 +207,7 @@ export class BinaryEngine {
     }
   }
 
+  /** Enter a value at the specified position. */
   setCell(
     row: number,
     col: number,
@@ -217,6 +237,7 @@ export class BinaryEngine {
     this.onChange?.({ kind: 'input', row, col });
   }
 
+  /** Revert the last move. */
   undo(): void {
     if (!this.board?.canUndo()) return;
     this.board.undo();
@@ -226,6 +247,7 @@ export class BinaryEngine {
     this.onChange?.({ kind: 'undo', row: -1, col: -1 });
   }
 
+  /** Replay the most recently undone move. */
   redo(): void {
     if (!this.board?.canRedo()) return;
     this.board.redo();
@@ -235,6 +257,7 @@ export class BinaryEngine {
     this.onChange?.({ kind: 'redo', row: -1, col: -1 });
   }
 
+  /** Highlight entries that disagree with the solution. */
   showIncorrectCells(): boolean {
     this.revealIncorrect = true;
     this.suppressRestoreFocusOnce = true;
@@ -245,6 +268,7 @@ export class BinaryEngine {
     return this.countIncorrectCells() > 0;
   }
 
+  /** Erase incorrect entries. */
   clearIncorrectCells(): boolean {
     if (!this.board) return false;
 
@@ -271,6 +295,7 @@ export class BinaryEngine {
     return changed;
   }
 
+  /** Restore the initial puzzle. */
   resetGame(): boolean {
     if (this.initialPuzzle === '') {
       return false;
@@ -290,6 +315,7 @@ export class BinaryEngine {
     return true;
   }
 
+  /** Reveal the solution at a cell. */
   showCell(_row: number, _col: number): boolean {
     if (!this.board) return false;
 
@@ -321,6 +347,7 @@ export class BinaryEngine {
     return changed;
   }
 
+  /** Reveal the full solution. */
   showSolution(resolved?: number[][]): boolean {
     if (!this.board) return false;
 

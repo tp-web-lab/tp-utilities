@@ -28,6 +28,7 @@ const escapeHtml = (value: string) =>
 		.replaceAll("\n", "&#10;")
 		.replaceAll("\r", "&#13;")
 		.replaceAll("\t", "&#9;");
+/** Render a native media element with the supplied presentation options. */
 export function nativeMediaHtml(
 	kind: string,
 	options: Record<string, string>,

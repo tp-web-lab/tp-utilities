@@ -14,6 +14,7 @@ import {
 
 const MAX_SENTENCE_LENGTH = 200_000;
 
+/** Expand the axiom for the configured number of iterations. */
 export function expandLSystem(definition: LSystemDefinition): LSystemExpansion {
   let sentence = definition.axiom;
 
@@ -34,6 +35,7 @@ export function expandLSystem(definition: LSystemDefinition): LSystemExpansion {
   };
 }
 
+/** Apply one parallel rewrite to the input sentence. */
 export function rewriteOnce(
   sentence: string,
   definition: Pick<LSystemDefinition, 'rules' | 'rulesV2' | 'seed'>,

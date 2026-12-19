@@ -3,57 +3,36 @@
  * @summary Shared type contracts for the standalone L-system engine.
  */
 
+/** Initial compass heading of the turtle. */
 export type LSystemOrientationMode = 'east' | 'north' | 'west' | 'south';
+/** SVG primitive used to draw the segments. */
 export type LSystemRenderMode = 'path' | 'polyline';
-
-/** Legacy simple rule */
-export interface LSystemRule {
-  symbol: string;
-  replacement: string;
-}
 
 /** V2 predecessor (parametric-ready) */
 export interface LSystemRulePredecessor {
+  /** Symbol matched by the rule. */
   symbol: string;
+  /** Names bound to the arguments of the matched symbol. */
   params?: string[];
 }
 
 /** V2 weighted branch */
 export interface LSystemRuleBranch {
+  /** Relative likelihood of choosing this branch. */
   weight?: number;
+  /** Sequence emitted by this branch. */
   replacement: string;
 }
 
 /** V2 rule */
 export interface LSystemRuleV2 {
+  /** Symbol and parameters to match. */
   predecessor: LSystemRulePredecessor;
+  /** Expression that must hold for the rule to apply. */
   condition?: string;
+  /** Possible replacements for a match. */
   branches: LSystemRuleBranch[]; // at least 1
 }
-
-export interface LSystemDefinition {
-  axiom: string;
-  iterations: number;
-  angleDeg: number;
-  step: number;
-
-  /** Backward-compatible legacy map (still used by current expander) */
-  rules: ReadonlyMap<string, string>;
-
-  alphabet?: readonly string[];
-  orientation?: LSystemOrientationMode;
-  drawSymbols?: readonly string[];
-  moveSymbols?: readonly string[];
-  metadata?: Record<string, unknown>;
-
-  /** New optional V2 rule set */
-  rulesV2?: readonly LSystemRuleV2[];
-
-  /** Optional deterministic seed for probabilistic expansion */
-  seed?: number;
-}
-
-/* ... keep the rest of the file unchanged ... */
 
 /**
  * Definition of one rewrite rule.
@@ -98,6 +77,12 @@ export interface LSystemDefinition {
    * Rewrite rules indexed by symbol.
    */
   rules: ReadonlyMap<string, string>;
+
+  /** Conditional or weighted alternatives to simple rewrite rules. */
+  rulesV2?: readonly LSystemRuleV2[];
+
+  /** Seed for reproducible choices between weighted branches. */
+  seed?: number;
 
   /**
    * Optional alphabet restriction (informational).

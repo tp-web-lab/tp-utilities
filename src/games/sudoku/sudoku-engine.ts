@@ -7,6 +7,7 @@
  * creating circular dependencies.
  */
 
+import type { CellCoord } from '../../board/board-types.js';
 import { bindGridNavigation, gridInput } from '../grid-navigation.js';
 import { Board } from '../../board/board.js';
 import type { SudokuCell, SudokuDigit, SudokuEntryMode, SudokuValue } from './sudoku-types.js';
@@ -19,8 +20,11 @@ const SUDOKU_DIGITS: SudokuDigit[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9
  * Event fired when the sudoku state changes.
  */
 export interface SudokuStateChangeEvent {
+  /** Action that triggered this notification. */
   kind: 'input' | 'undo' | 'redo' | 'assist';
+  /** Row affected by the action, when applicable. */
   row: number;
+  /** Column affected by the action, when applicable. */
   col: number;
 }
 
@@ -358,16 +362,19 @@ export class SudokuEngine {
     return this.board?.canRedo() ?? false;
   }
 
+  /** Return the current value or note entry mode. */
   getEntryMode(): SudokuEntryMode {
     return this.entryMode;
   }
 
+  /** Switch between entering answers and candidate notes. */
   toggleEntryMode(): SudokuEntryMode {
     this.entryMode = this.entryMode === 'game' ? 'note' : 'game';
     this.onChange?.({ kind: 'assist', row: this.activeCell?.row ?? -1, col: this.activeCell?.col ?? -1 });
     return this.entryMode;
   }
 
+  /** Count unfilled playable cells. */
   countEmptyCells(): number {
     const cells = this.getSudokuCells();
     if (!cells) return 0;
@@ -375,10 +382,12 @@ export class SudokuEngine {
     return cells.flat().filter((cell) => cell.value === '').length;
   }
 
+  /** Count filled cells that disagree with the solution. */
   countIncorrectCells(): number {
     return this.getIncorrectCoords().length;
   }
 
+  /** Whether incorrect entries are highlighted. */
   isShowingIncorrectCells(): boolean {
     return this.revealIncorrect;
   }
@@ -429,6 +438,7 @@ export class SudokuEngine {
     return true;
   }
 
+  /** Highlight entries that disagree with the solution. */
   showIncorrectCells(): boolean {
     this.revealIncorrect = true;
 
@@ -440,6 +450,7 @@ export class SudokuEngine {
     return this.countIncorrectCells() > 0;
   }
 
+  /** Erase incorrect entries. */
   clearIncorrectCells(): boolean {
     if (!this.board) return false;
 
@@ -467,6 +478,7 @@ export class SudokuEngine {
     return changed;
   }
 
+  /** Reveal the solution at a cell. */
   showCell(row: number, col: number): boolean {
     if (!this.board) return false;
 
@@ -495,6 +507,7 @@ export class SudokuEngine {
     return changed;
   }
 
+  /** Reveal the full solution. */
   showSolution(): boolean {
     if (!this.board) return false;
 
@@ -502,7 +515,7 @@ export class SudokuEngine {
     if (!cells) return false;
 
     const changes: Array<{
-      coord: { row: number; col: number };
+      coord: CellCoord;
       updates: { value: SudokuValue; notes: SudokuDigit[] };
     }> = [];
 
@@ -543,6 +556,7 @@ export class SudokuEngine {
     return changed;
   }
 
+  /** Restore the initial puzzle. */
   resetGame(): boolean {
     if (this.initialPuzzle === '') {
       return false;

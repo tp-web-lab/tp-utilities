@@ -78,12 +78,62 @@ import { createGrid, setCell, type Cell, type GameLifeGrid } from './game-life.j
  * One parsed DSL instruction.
  */
 export type GameLifeProgramLine =
-  | { cmd: 'grid'; width: number; height: number; fill?: Cell }
-  | { cmd: 'set'; x: number; y: number; value: Cell }
-  | { cmd: 'alive'; x: number; y: number }
-  | { cmd: 'dead'; x: number; y: number }
-  | { cmd: 'row'; x: number; y: number; pattern: string }
-  | { cmd: 'pattern'; x: number; y: number; rows: string[] };
+  | {
+      /** Command name used to select the instruction. */
+      cmd: 'grid';
+      /** Number of columns. */
+      width: number;
+      /** Number of rows. */
+      height: number;
+      /** Initial state of every cell. */
+      fill?: Cell;
+    }
+  | {
+      /** Command name used to select the instruction. */
+      cmd: 'set';
+      /** Starting column. */
+      x: number;
+      /** Starting row. */
+      y: number;
+      /** New cell state. */
+      value: Cell;
+    }
+  | {
+      /** Command name used to select the instruction. */
+      cmd: 'alive';
+      /** Starting column. */
+      x: number;
+      /** Starting row. */
+      y: number;
+    }
+  | {
+      /** Command name used to select the instruction. */
+      cmd: 'dead';
+      /** Starting column. */
+      x: number;
+      /** Starting row. */
+      y: number;
+    }
+  | {
+      /** Command name used to select the instruction. */
+      cmd: 'row';
+      /** Starting column. */
+      x: number;
+      /** Starting row. */
+      y: number;
+      /** Pattern of live and dead cells. */
+      pattern: string;
+    }
+  | {
+      /** Command name used to select the instruction. */
+      cmd: 'pattern';
+      /** Starting column. */
+      x: number;
+      /** Starting row. */
+      y: number;
+      /** Pattern rows from top to bottom. */
+      rows: string[];
+    };
 
 /**
  * Internal macro definition.

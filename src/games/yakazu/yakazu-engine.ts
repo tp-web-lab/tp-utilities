@@ -3,6 +3,7 @@
  * @summary Core Yakazu game engine.
  */
 
+import type { CellCoord } from '../../board/board-types.js';
 import { bindGridNavigation, gridInput } from '../grid-navigation.js';
 import { Board } from '../../board/board.js';
 import { parseYakazu } from './yakazu-parser.js';
@@ -17,16 +18,23 @@ import type {
 
 const YAKAZU_DIGITS: YakazuDigit[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
+/** Notification of a move in the Yakazu puzzle. */
 export interface YakazuStateChangeEvent {
+  /** Action that triggered this notification. */
   kind: 'input' | 'undo' | 'redo' | 'assist';
+  /** Row affected by the action, when applicable. */
   row: number;
+  /** Column affected by the action, when applicable. */
   col: number;
 }
 
+/** Callbacks for the Yakazu engine. */
 export interface YakazuEngineOptions {
+  /** Callback invoked when the game state changes. */
   onChange?: (event: YakazuStateChangeEvent) => void;
 }
 
+/** Manage moves, history and rendering for a Yakazu puzzle. */
 export class YakazuEngine {
   private board: Board<YakazuValue> | null = null;
   private gridElement: HTMLElement | null = null;
@@ -40,6 +48,7 @@ export class YakazuEngine {
     this.onChange = options.onChange;
   }
 
+  /** Load a puzzle and prepare its initial state. */
   initialize(puzzle: string): void {
     const cells = parseYakazu(puzzle);
     this.board = new Board(
@@ -52,6 +61,7 @@ export class YakazuEngine {
     this.entryMode = 'game';
   }
 
+  /** Render the current cells into the grid. */
   renderGrid(gridContainer: HTMLElement): void {
     const cells = this.getYakazuCells();
     const dimensions = this.board?.getDimensions();
@@ -143,6 +153,7 @@ export class YakazuEngine {
     this.restoreActiveCellFocus();
   }
 
+  /** Check the current puzzle state. */
   getValidation(): YakazuValidationResult {
     const cells = this.getYakazuCells();
     if (!cells) {
@@ -152,6 +163,7 @@ export class YakazuEngine {
     return validateYakazu(cells);
   }
 
+  /** Count unfilled playable cells. */
   countEmptyCells(): number {
     const cells = this.getYakazuCells();
     if (!cells) return 0;
@@ -159,26 +171,32 @@ export class YakazuEngine {
     return cells.flat().filter((cell) => !cell.isBlack && cell.value === '').length;
   }
 
+  /** Count filled cells that disagree with the solution. */
   countIncorrectCells(): number {
     return this.getValidation().conflicts.length;
   }
 
+  /** Whether incorrect entries are highlighted. */
   isShowingIncorrectCells(): boolean {
     return this.revealIncorrect;
   }
 
+  /** Whether a previous move can be undone. */
   canUndo(): boolean {
     return this.board?.canUndo() ?? false;
   }
 
+  /** Whether an undone move can be replayed. */
   canRedo(): boolean {
     return this.board?.canRedo() ?? false;
   }
 
+  /** Return the current value or note entry mode. */
   getEntryMode(): YakazuEntryMode {
     return this.entryMode;
   }
 
+  /** Switch between entering answers and candidate notes. */
   toggleEntryMode(): YakazuEntryMode {
     this.entryMode = this.entryMode === 'game' ? 'note' : 'game';
     this.onChange?.({
@@ -189,10 +207,12 @@ export class YakazuEngine {
     return this.entryMode;
   }
 
-  getActiveCell(): { row: number; col: number } | null {
+  /** Return the selected cell coordinates or null. */
+  getActiveCell(): CellCoord | null {
     return this.activeCell ? { ...this.activeCell } : null;
   }
 
+  /** Select a cell by its row and column. */
   setActiveCell(row: number, col: number, focus = false): void {
     const previous = this.activeCell;
     this.activeCell = { row, col };
@@ -217,6 +237,7 @@ export class YakazuEngine {
     }
   }
 
+  /** Remove the current selection. */
   clearActiveCell(): void {
     if (!this.activeCell) {
       return;
@@ -227,6 +248,7 @@ export class YakazuEngine {
     this.onChange?.({ kind: 'assist', row: -1, col: -1 });
   }
 
+  /** Enter a value at the specified position. */
   setCell(
     row: number,
     col: number,
@@ -251,6 +273,7 @@ export class YakazuEngine {
     this.onChange?.({ kind: 'input', row, col });
   }
 
+  /** Revert the last move. */
   undo(): void {
     if (!this.board?.canUndo()) return;
     this.board.undo();
@@ -260,6 +283,7 @@ export class YakazuEngine {
     this.onChange?.({ kind: 'undo', row: -1, col: -1 });
   }
 
+  /** Replay the most recently undone move. */
   redo(): void {
     if (!this.board?.canRedo()) return;
     this.board.redo();
@@ -269,6 +293,7 @@ export class YakazuEngine {
     this.onChange?.({ kind: 'redo', row: -1, col: -1 });
   }
 
+  /** Highlight entries that disagree with the solution. */
   showIncorrectCells(): boolean {
     this.revealIncorrect = true;
     if (this.gridElement) {
@@ -278,6 +303,7 @@ export class YakazuEngine {
     return this.countIncorrectCells() > 0;
   }
 
+  /** Erase incorrect entries. */
   clearIncorrectCells(): boolean {
     if (!this.board) return false;
 
@@ -304,6 +330,7 @@ export class YakazuEngine {
     return changed;
   }
 
+  /** Reveal the solution at a cell. */
   showCell(row: number, col: number): boolean {
     if (!this.board) return false;
 
@@ -331,6 +358,7 @@ export class YakazuEngine {
     return changed;
   }
 
+  /** Reveal the full solution. */
   showSolution(): boolean {
     if (!this.board) return false;
 
@@ -339,7 +367,7 @@ export class YakazuEngine {
     if (!cells) return false;
 
     const changes: Array<{
-      coord: { row: number; col: number };
+      coord: CellCoord;
       updates: { value: YakazuValue; notes: YakazuDigit[] };
     }> = [];
 
@@ -380,6 +408,7 @@ export class YakazuEngine {
     return changed;
   }
 
+  /** Restore the initial puzzle. */
   resetGame(): boolean {
     if (this.initialPuzzle === '') {
       return false;

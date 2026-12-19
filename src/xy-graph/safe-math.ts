@@ -1,5 +1,6 @@
 // safe-math.ts
 
+/** Numeric values keyed by variable name for expression evaluation. */
 export type VariableMap = Record<string, number>;
 
 /**

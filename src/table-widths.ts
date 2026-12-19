@@ -13,6 +13,7 @@ export function tableWidthSpec(value: string): string[] {
 		throw new SyntaxError("Invalid column-widths");
 	return widths;
 }
+/** Resolve weighted widths against the space left by fixed columns. */
 export function columnWidthStyles(widths: string[]): string[] {
 	const flexible = widths.map((width) =>
 		width.endsWith("*") ? Number(width.slice(0, -1) || 1) : 0,
@@ -27,11 +28,17 @@ export function columnWidthStyles(widths: string[]): string[] {
 			: width,
 	);
 }
+/** Build table styles and column markup from a width specification. */
 export function tableWidthMarkup(
 	value: string,
 	width = "",
 	layout = "",
-): { style: string; columns: string } {
+): {
+	/** CSS declarations for the table style attribute. */
+	style: string;
+	/** Column group markup. */
+	columns: string;
+} {
 	const widths = tableWidthSpec(value);
 	if (
 		width &&

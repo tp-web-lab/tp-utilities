@@ -610,6 +610,7 @@ function stripXYComments(source: string): string {
 	return result;
 }
 
+/** Parse an XY graph description into a typed plot definition. */
 export function parseXYGraph(source: string): XYGraphDiagram {
 	source = stripXYComments(source);
 	const lines = mergeMultilineBlocks(normalizeXYGraphAssignments(source))

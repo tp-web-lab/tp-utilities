@@ -9,12 +9,15 @@ import type {
   CryptarithmValidationResult,
 } from './cryptarithm-types.js';
 
+/** Callbacks for the Cryptarithm engine. */
 export interface CryptarithmEngineOptions {
+  /** Callback invoked when the game state changes. */
   onChange?: () => void;
 }
 
 type AssignmentMap = Record<string, string>;
 
+/** Manage moves, history and rendering for a Cryptarithm puzzle. */
 export class CryptarithmEngine {
   private readonly onChange?: () => void;
   private puzzle: CryptarithmPuzzle | null = null;
@@ -29,6 +32,7 @@ export class CryptarithmEngine {
     this.onChange = options.onChange;
   }
 
+  /** Load a puzzle and prepare its initial state. */
   initialize(equation: string, solution: string): void {
     this.puzzle = parseCryptarithm(equation, solution);
     this.assignments = cloneAssignments(this.getInitialAssignments());
@@ -38,19 +42,23 @@ export class CryptarithmEngine {
     this.activeLetter = this.getFirstEditableLetter();
   }
 
+  /** Render the equation and letter assignments. */
   renderBoard(container: HTMLElement): void {
     this.boardElement = container;
     this.rerenderBoard(false);
   }
 
+  /** Whether a previous move can be undone. */
   canUndo(): boolean {
     return this.historyIndex > 0;
   }
 
+  /** Whether an undone move can be replayed. */
   canRedo(): boolean {
     return this.historyIndex < this.history.length - 1;
   }
 
+  /** Revert the last move. */
   undo(): void {
     if (!this.canUndo()) {
       return;
@@ -62,6 +70,7 @@ export class CryptarithmEngine {
     this.onChange?.();
   }
 
+  /** Replay the most recently undone move. */
   redo(): void {
     if (!this.canRedo()) {
       return;
@@ -73,6 +82,7 @@ export class CryptarithmEngine {
     this.onChange?.();
   }
 
+  /** Restore the initial puzzle. */
   resetGame(): boolean {
     if (!this.puzzle) {
       return false;
@@ -88,10 +98,12 @@ export class CryptarithmEngine {
     return true;
   }
 
+  /** Return the currently selected letter. */
   getActiveLetter(): string | null {
     return this.activeLetter;
   }
 
+  /** Select the letter to edit. */
   setActiveLetter(letter: string | null, restoreFocus = false): void {
     if (this.activeLetter === letter) {
       return;
@@ -105,6 +117,7 @@ export class CryptarithmEngine {
     this.onChange?.();
   }
 
+  /** Assign a digit to a letter. */
   setAssignment(letter: string, value: string): boolean {
     if (!this.puzzle || !this.puzzle.letters.includes(letter) || this.puzzle.initialLetters.includes(letter)) {
       return false;
@@ -133,6 +146,7 @@ export class CryptarithmEngine {
     return true;
   }
 
+  /** Highlight digits that disagree with the solution. */
   showIncorrectAssignments(): boolean {
     this.showingIncorrect = true;
     this.rerenderBoard(false);
@@ -140,6 +154,7 @@ export class CryptarithmEngine {
     return this.countIncorrectLetters() > 0;
   }
 
+  /** Remove highlighting without changing assignments. */
   hideIncorrectAssignments(): boolean {
     if (!this.showingIncorrect) {
       return false;
@@ -151,10 +166,12 @@ export class CryptarithmEngine {
     return true;
   }
 
+  /** Whether incorrect digits are highlighted. */
   isShowingIncorrectAssignments(): boolean {
     return this.showingIncorrect;
   }
 
+  /** Erase assignments that disagree with the solution. */
   clearIncorrectAssignments(): boolean {
     const puzzle = this.puzzle;
     if (!puzzle) {
@@ -187,6 +204,7 @@ export class CryptarithmEngine {
     return true;
   }
 
+  /** Reveal the digit for one letter. */
   showLetter(letter = this.activeLetter): boolean {
     const puzzle = this.puzzle;
     if (!puzzle) {
@@ -209,6 +227,7 @@ export class CryptarithmEngine {
     return this.setAssignment(targetLetter, puzzle.solutionByLetter[targetLetter] ?? '');
   }
 
+  /** Reveal the full solution. */
   showSolution(): boolean {
     const puzzle = this.puzzle;
     if (!puzzle) {
@@ -231,6 +250,7 @@ export class CryptarithmEngine {
     return true;
   }
 
+  /** Count letters without a digit. */
   countEmptyLetters(): number {
     const puzzle = this.puzzle;
     if (!puzzle) {
@@ -242,6 +262,7 @@ export class CryptarithmEngine {
     ).length;
   }
 
+  /** Count assigned digits that disagree with the solution. */
   countIncorrectLetters(): number {
     const puzzle = this.puzzle;
     if (!puzzle) {
@@ -259,6 +280,7 @@ export class CryptarithmEngine {
     }).length;
   }
 
+  /** Check the current puzzle state. */
   getValidation(): CryptarithmValidationResult {
     const puzzle = this.puzzle;
     if (!puzzle) {

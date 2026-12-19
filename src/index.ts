@@ -1,13 +1,15 @@
 /**
- * tp-utilities - Shared utilities library
+ * Document numbering, typography and native HTML helpers.
  *
- * Import from specific modules:
- * - import { ... } from '@tp/tp-utilities/board'
- * - import { ... } from '@tp/tp-utilities/game-life'
- * - import { ... } from '@tp/tp-utilities/games'
- * - import { ... } from '@tp/tp-utilities/l-system'
- * - import { ... } from '@tp/tp-utilities/turtle'
- * - import { ... } from '@tp/tp-utilities/xy-graph'
+ * @example
+ * ```typescript
+ * import { quotationMarks } from '@tp/tp-utilities';
+ *
+ * const [open, close] = quotationMarks('fr', false);
+ * console.log(open + 'Bonjour' + close); // « Bonjour »
+ * ```
+ *
+ * @module index
  */
 
 export * from "./document-numbering.js";
@@ -26,5 +28,4 @@ export {
 	tableWidthMarkup,
 	tableWidthSpec,
 } from "./table-widths.js";
-// Main index file - use sub-module imports instead
 export { reportToolLoaded, toolLoadedScript } from "./tool-loading.js";

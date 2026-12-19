@@ -3,8 +3,10 @@
  * @summary Shared UI helpers for cryptarithm renderers.
  */
 
+/** DOM identifier for the shared puzzle stylesheet. */
 export const CRYPTARITHM_STYLE_ID = 'tp-md-cryptarithm-styles';
 
+/** Styles for the equation and digit controls. */
 export const CRYPTARITHM_CSS = `
 .tp-cryptarithm {
   box-sizing: border-box;
@@ -253,6 +255,7 @@ export const CRYPTARITHM_CSS = `
 }
 `;
 
+/** Create the HTML shell for a cryptarithm board. */
 export function createCryptarithmShellMarkup(): string {
   return `
     <div class="tp-cryptarithm-container">

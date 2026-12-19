@@ -29,9 +29,13 @@ function validBorderValue(value: string): boolean {
 		`^(?:${color}|${length})(?: +(?:${color}|${length})){0,11}$`,
 	).test(value);
 }
+/** Adapter for applying borders to a cell that may span rows or columns. */
 export interface BorderCell {
+	/** Number of occupied rows. */
 	rowspan: number;
+	/** Number of occupied columns. */
 	colspan: number;
+	/** Apply the computed borders to this cell. */
 	apply: (style: string) => void;
 }
 /** Apply logical coordinates, rejecting nonexistent and covered cells. */

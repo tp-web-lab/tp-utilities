@@ -3,6 +3,7 @@
  * @summary Core crossword game engine.
  */
 
+import type { CellCoord } from '../../board/board-types.js';
 import { bindGridNavigation, gridInput } from '../grid-navigation.js';
 import { Board } from '../../board/board.js';
 import { parseCrossword } from './crossword-parser.js';
@@ -14,23 +15,43 @@ import type {
   CrosswordValidationResult,
 } from './crossword-types.js';
 
+/** Notification of a move in the Crossword puzzle. */
 export interface CrosswordStateChangeEvent {
+  /** Action that triggered this notification. */
   kind: 'input' | 'undo' | 'redo' | 'assist';
+  /** Row affected by the action, when applicable. */
   row: number;
+  /** Column affected by the action, when applicable. */
   col: number;
 }
 
+/** Callbacks for the Crossword engine. */
 export interface CrosswordEngineOptions {
+  /** Callback invoked when the game state changes. */
   onChange?: (event: CrosswordStateChangeEvent) => void;
 }
 
+/** One segment of a clue separated by black squares. */
+export interface CrosswordCluePosition {
+  /** Row label or column number. */
+  key: string;
+  /** Zero-based segment within that row or column. */
+  partIndex: number;
+}
+
+/** Clues crossing the current cell, ordered by direction of play. */
 export interface CrosswordActiveClues {
-  across: { key: string; partIndex: number } | null;
-  down: { key: string; partIndex: number } | null;
+  /** Horizontal clue information. */
+  across: CrosswordCluePosition | null;
+  /** Vertical clue information. */
+  down: CrosswordCluePosition | null;
+  /** Current direction of play. */
   primary: CrosswordOrientation;
+  /** Direction perpendicular to the current word. */
   secondary: CrosswordOrientation;
 }
 
+/** Manage moves, history and rendering for a Crossword puzzle. */
 export class CrosswordEngine {
   private board: Board<CrosswordValue> | null = null;
   private gridElement: HTMLElement | null = null;
@@ -51,6 +72,7 @@ export class CrosswordEngine {
     this.onChange = options.onChange;
   }
 
+  /** Load a puzzle and prepare its initial state. */
   initialize(puzzleInput: string, options: { silent?: boolean } = {}): void {
     const puzzle = parseCrossword(puzzleInput);
 
@@ -76,6 +98,7 @@ export class CrosswordEngine {
     this.orientation = 'across';
   }
 
+  /** Render the current cells into the grid. */
   renderGrid(gridContainer: HTMLElement): void {
     const puzzle = this.puzzle;
     const cells = this.getCells();
@@ -218,15 +241,18 @@ export class CrosswordEngine {
     this.restoreActiveCellFocus();
   }
 
+  /** Return the current direction of play. */
   getOrientation(): CrosswordOrientation {
     return this.orientation;
   }
 
+  /** Whether black squares are editable in silent mode. */
   isSilent(): boolean {
     return this.silentBlackCells;
   }
 
-  getActiveCell(): { row: number; col: number } | null {
+  /** Return the selected cell coordinates or null. */
+  getActiveCell(): CellCoord | null {
     if (!this.activeCell) {
       return null;
     }
@@ -234,6 +260,7 @@ export class CrosswordEngine {
     return { ...this.activeCell };
   }
 
+  /** Return the clues crossing the selected cell, if any. */
   getActiveClues(): CrosswordActiveClues | null {
     const active = this.activeCell;
     const puzzle = this.puzzle;
@@ -264,6 +291,7 @@ export class CrosswordEngine {
     };
   }
 
+  /** Switch between across and down. */
   toggleOrientation(): CrosswordOrientation {
     this.orientation = this.orientation === 'across' ? 'down' : 'across';
     this.updateModeToggleButton();
@@ -272,6 +300,7 @@ export class CrosswordEngine {
     return this.orientation;
   }
 
+  /** Select a cell by its row and column. */
   setActiveCell(row: number, col: number, focus = false): void {
     const previous = this.activeCell;
     this.activeCell = { row, col };
@@ -285,6 +314,7 @@ export class CrosswordEngine {
     }
   }
 
+  /** Remove the current selection. */
   clearActiveCell(): void {
     if (!this.activeCell) {
       return;
@@ -295,6 +325,7 @@ export class CrosswordEngine {
     this.onChange?.({ kind: 'assist', row: -1, col: -1 });
   }
 
+  /** Enter a value at the specified position. */
   setCell(row: number, col: number, value: CrosswordValue): void {
     if (!this.board) return;
 
@@ -312,6 +343,7 @@ export class CrosswordEngine {
     this.onChange?.({ kind: 'input', row, col });
   }
 
+  /** Revert the last move. */
   undo(): void {
     if (!this.board?.canUndo()) return;
     this.board.undo();
@@ -323,6 +355,7 @@ export class CrosswordEngine {
     this.onChange?.({ kind: 'undo', row: -1, col: -1 });
   }
 
+  /** Replay the most recently undone move. */
   redo(): void {
     if (!this.board?.canRedo()) return;
     this.board.redo();
@@ -334,14 +367,17 @@ export class CrosswordEngine {
     this.onChange?.({ kind: 'redo', row: -1, col: -1 });
   }
 
+  /** Whether a previous move can be undone. */
   canUndo(): boolean {
     return this.board?.canUndo() ?? false;
   }
 
+  /** Whether an undone move can be replayed. */
   canRedo(): boolean {
     return this.board?.canRedo() ?? false;
   }
 
+  /** Count unfilled playable cells. */
   countEmptyCells(): number {
     const cells = this.getCells();
     if (!cells) return 0;
@@ -351,18 +387,22 @@ export class CrosswordEngine {
       .length;
   }
 
+  /** Count filled cells that disagree with the solution. */
   countIncorrectCells(): number {
     return this.getIncorrectCoords().length;
   }
 
+  /** Whether incorrect entries are highlighted. */
   isShowingIncorrectCells(): boolean {
     return this.revealIncorrect;
   }
 
+  /** Check the current puzzle state. */
   getValidation(): CrosswordValidationResult {
     return { isComplete: this.countEmptyCells() === 0 && this.countIncorrectCells() === 0 };
   }
 
+  /** Highlight entries that disagree with the solution. */
   showIncorrectCells(): boolean {
     this.revealIncorrect = true;
     if (this.gridElement) this.renderGrid(this.gridElement);
@@ -370,6 +410,7 @@ export class CrosswordEngine {
     return this.countIncorrectCells() > 0;
   }
 
+  /** Remove error highlighting without changing entries. */
   hideIncorrectCells(): boolean {
     if (!this.revealIncorrect) return false;
     this.revealIncorrect = false;
@@ -378,6 +419,7 @@ export class CrosswordEngine {
     return true;
   }
 
+  /** Erase incorrect entries. */
   clearIncorrectCells(): boolean {
     if (!this.board) return false;
     const changes = this.getIncorrectCoords().map(({ row, col }) => ({
@@ -395,6 +437,7 @@ export class CrosswordEngine {
     return changed;
   }
 
+  /** Reveal the solution at a cell. */
   showCell(row: number, col: number): boolean {
     if (!this.board) return false;
     const cells = this.getCells();
@@ -414,6 +457,7 @@ export class CrosswordEngine {
     return changed;
   }
 
+  /** Reveal the active word in the current direction. */
   showWord(row: number, col: number): boolean {
     if (!this.board) return false;
     const cells = this.getCells();
@@ -453,6 +497,7 @@ export class CrosswordEngine {
     return changed;
   }
 
+  /** Reveal the full solution. */
   showSolution(): boolean {
     if (!this.board) return false;
     const cells = this.getCells();
@@ -481,6 +526,7 @@ export class CrosswordEngine {
     return changed;
   }
 
+  /** Restore the initial puzzle. */
   resetGame(): boolean {
     if (this.initialPuzzle === '') return false;
     this.initialize(this.initialPuzzle, { silent: this.silentBlackCells });
@@ -489,7 +535,13 @@ export class CrosswordEngine {
     return true;
   }
 
-  getClues(): { across: string[]; down: string[] } {
+  /** Return clue lists grouped by direction. */
+  getClues(): {
+    /** Horizontal clue information. */
+    across: string[];
+    /** Vertical clue information. */
+    down: string[];
+  } {
     return {
       across: this.puzzle?.rowClues ?? [],
       down: this.puzzle?.colClues ?? [],

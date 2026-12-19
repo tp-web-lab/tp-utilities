@@ -11,12 +11,20 @@ import { Turtle, type TurtleShape } from './turtle.js';
  * One parsed DSL instruction.
  */
 export type TurtleProgramLine =
-  | { cmd: 'grid'; background?: string; color?: string }
+  | {
+      /** Command name used to select the instruction. */
+      cmd: 'grid';
+      /** Grid background color. */
+      background?: string;
+      /** Grid line color. */
+      color?: string;
+    }
   | {
       /**
        * Turtle declaration (creates and selects current turtle).
        */
       cmd: 'turtle';
+      /** Drawing order of the turtle layer. */
       zIndex?: number;
       /**
        * Optional turtle name.
@@ -68,6 +76,7 @@ export type TurtleProgramLine =
        * Style mutation for current turtle.
        */
       cmd: 'style';
+      /** Drawing order of the turtle layer. */
       zIndex?: number;
       /**
        * Optional stroke color.

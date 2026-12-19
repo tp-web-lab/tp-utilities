@@ -5,6 +5,7 @@
 
 import type { BinaryCell, BinaryValue } from './binary-types.js';
 
+/** Parse an even square grid of binary clues. */
 export function parseBinary(input: string): BinaryCell[][] {
   const lines = input
     .trim()

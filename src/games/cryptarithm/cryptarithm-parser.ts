@@ -86,6 +86,7 @@ function parseSolutionTerms(solution: string): {
   return { addends, result: parseSolutionToken(right) };
 }
 
+/** Read the symbolic and numeric equations from a puzzle description. */
 export function parseCryptarithmSpec(input: string): CryptarithmSpec {
   const lines = input
     .split('\n')
@@ -142,6 +143,7 @@ export function parseCryptarithmSpec(input: string): CryptarithmSpec {
   return { equation, solution };
 }
 
+/** Match words to numbers and derive the digit assigned to each letter. */
 export function parseCryptarithm(equation: string, solution: string): CryptarithmPuzzle {
   const equationTerms = parseEquationTerms(equation);
   const solutionTerms = parseSolutionTerms(solution);

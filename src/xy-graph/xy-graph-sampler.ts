@@ -15,6 +15,7 @@ import type {
  * Sampled curve ready to be rendered as an SVG path.
  */
 export interface SampledCurve {
+	/** Stroke pattern inherited from the sampled curve. */
 	lineStyle?: XYLineStyle;
 	/**
 	 * Human-readable curve label.
