@@ -1,58 +1,58 @@
 {
   "name": "@tp/tp-utilities",
-  "version": "0.0.1",
-  "description": "Shared utilities library for tp-markdown and tp-components",
+  "version": "1.0.0",
+  "description": "Shared utilities for interactive technical documentation and educational web components",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     },
     "./board": {
-      "import": "./dist/board/index.js",
-      "types": "./dist/board/index.d.ts"
+      "types": "./dist/board/index.d.ts",
+      "import": "./dist/board/index.js"
     },
     "./game-life": {
-      "import": "./dist/game-life/index.js",
-      "types": "./dist/game-life/index.d.ts"
+      "types": "./dist/game-life/index.d.ts",
+      "import": "./dist/game-life/index.js"
     },
     "./games": {
-      "import": "./dist/games/index.js",
-      "types": "./dist/games/index.d.ts"
+      "types": "./dist/games/index.d.ts",
+      "import": "./dist/games/index.js"
     },
     "./games/binary": {
-      "import": "./dist/games/binary/index.js",
-      "types": "./dist/games/binary/index.d.ts"
+      "types": "./dist/games/binary/index.d.ts",
+      "import": "./dist/games/binary/index.js"
     },
     "./games/crossword": {
-      "import": "./dist/games/crossword/index.js",
-      "types": "./dist/games/crossword/index.d.ts"
+      "types": "./dist/games/crossword/index.d.ts",
+      "import": "./dist/games/crossword/index.js"
     },
     "./games/cryptarithm": {
-      "import": "./dist/games/cryptarithm/index.js",
-      "types": "./dist/games/cryptarithm/index.d.ts"
+      "types": "./dist/games/cryptarithm/index.d.ts",
+      "import": "./dist/games/cryptarithm/index.js"
     },
     "./games/sudoku": {
-      "import": "./dist/games/sudoku/index.js",
-      "types": "./dist/games/sudoku/index.d.ts"
+      "types": "./dist/games/sudoku/index.d.ts",
+      "import": "./dist/games/sudoku/index.js"
     },
     "./games/yakazu": {
-      "import": "./dist/games/yakazu/index.js",
-      "types": "./dist/games/yakazu/index.d.ts"
+      "types": "./dist/games/yakazu/index.d.ts",
+      "import": "./dist/games/yakazu/index.js"
     },
     "./l-system": {
-      "import": "./dist/l-system/index.js",
-      "types": "./dist/l-system/index.d.ts"
+      "types": "./dist/l-system/index.d.ts",
+      "import": "./dist/l-system/index.js"
     },
     "./turtle": {
-      "import": "./dist/turtle/index.js",
-      "types": "./dist/turtle/index.d.ts"
+      "types": "./dist/turtle/index.d.ts",
+      "import": "./dist/turtle/index.js"
     },
     "./xy-graph": {
-      "import": "./dist/xy-graph/index.js",
-      "types": "./dist/xy-graph/index.d.ts"
+      "types": "./dist/xy-graph/index.d.ts",
+      "import": "./dist/xy-graph/index.js"
     }
   },
   "files": [
@@ -63,7 +63,8 @@
   "scripts": {
     "build": "tsc --project tsconfig.json",
     "build:watch": "tsc --project tsconfig.json --watch",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "prepack": "pnpm build"
   },
   "keywords": [
     "utilities",
@@ -74,8 +75,12 @@
     "turtle"
   ],
   "author": "tp-web-lab",
-  "license": "MIT",
+  "license": "EUPL-1.2",
   "devDependencies": {
     "typescript": "^5.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tp-web-lab/tp-utilities.git"
   }
 }

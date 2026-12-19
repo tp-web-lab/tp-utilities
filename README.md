@@ -1,4 +1,4 @@
-# tp-utilities
+# @tp/tp-utilities
 
 Shared utilities library for interactive documentation and educational content.
 
@@ -20,7 +20,7 @@ const button = new URL("components/button/button.js", root);
 
 ### Board Utilities
 ```typescript
-import { Grid2D, CellValue } from 'tp-utilities/board';
+import { Board } from '@tp/tp-utilities/board';
 ```
 
 ### Games
@@ -31,27 +31,27 @@ import { Grid2D, CellValue } from 'tp-utilities/board';
 - Cryptarithmetic solver
 
 ```typescript
-import { BinaryEngine, SudokuEngine, YakazuEngine } from 'tp-utilities/games';
+import { BinaryEngine, SudokuEngine, YakazuEngine } from '@tp/tp-utilities/games';
 ```
 
 ### Game of Life
 ```typescript
-import { GameLifeGrid, stepGrid } from 'tp-utilities/game-life';
+import { createGrid, stepGrid } from '@tp/tp-utilities/game-life';
 ```
 
 ### L-System
 ```typescript
-import { parseLSystem, expandLSystem } from 'tp-utilities/l-system';
+import { parseLSystem, expandLSystem } from '@tp/tp-utilities/l-system';
 ```
 
 ### Turtle Graphics
 ```typescript
-import { Turtle } from 'tp-utilities/turtle';
+import { Turtle } from '@tp/tp-utilities/turtle';
 ```
 
 ### XY Graph
 ```typescript
-import { parseXYGraph, renderXYGraphSvg } from 'tp-utilities/xy-graph';
+import { parseXYGraph, renderXYGraphSvg } from '@tp/tp-utilities/xy-graph';
 ```
 
 ## Usage
@@ -59,14 +59,14 @@ import { parseXYGraph, renderXYGraphSvg } from 'tp-utilities/xy-graph';
 Install as a dependency:
 
 ```bash
-npm install tp-utilities
+npm install @tp/tp-utilities
 # or
-pnpm add tp-utilities
+pnpm add @tp/tp-utilities
 ```
 
 ## License
 
-MIT
+[European Union Public Licence v. 1.2 (EUPL-1.2)](./LICENSE)
 
 ## Automatic document numbering
 
@@ -74,7 +74,7 @@ MIT
 
 `numberingPreamble(config, language)` and `extractNativeNumbering(source, language)` translate the supported declarations for Markdown, AsciiDoc, LaTeX and reStructuredText. `numberingRuntimeSource()` provides the self-contained recalculation script for standalone HTML exports. These helpers generate no presentation styles.
 
-## Automatic document numbering
+### Declaring numbering rules
 
 Declare a series once per document. The TP renderers assign numbers in document order. For example, this Markdown front matter numbers each musical score automatically and gives questions their own sequence.
 
