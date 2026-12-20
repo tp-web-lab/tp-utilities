@@ -4,6 +4,26 @@ Shared utilities library for interactive documentation and educational content.
 
 ## Modules
 
+### Text and browser rendering
+
+The package has no mandatory runtime dependencies. Import only the modules you use.
+
+- `@tp/tp-utilities/text` removes common indentation and normalizes line endings.
+- `@tp/tp-utilities/html` escapes plain text and quoted attributes.
+- `@tp/tp-utilities/viewer` provides example selectors, pane layouts and literal source blocks for the five markup viewers.
+- `@tp/tp-utilities/iframe` measures embedded previews, observes changes and checks message sources.
+- `@tp/tp-utilities/theme` propagates the nearest TP palette and light or dark theme into a preview.
+- `@tp/tp-utilities/lorem` generates reproducible text or lists in Node and browsers. Use the second argument `"asciidoc"` for the historical AsciiDoc and Docutils vocabulary and indentation.
+- `@tp/tp-utilities/resources` shares script and stylesheet requests in the target document. It also resolves document paths and loads source files. Failed requests can be retried.
+- `@tp/tp-utilities/mathjax` typesets TeX and AsciiMath placeholders. It reuses the host runtime or loads MathJax 4 on demand. Set `url` to use a local bundle.
+- `@tp/tp-utilities/highlight` applies a caller-supplied highlighter to code blocks. The host chooses the engine, languages and palette.
+
+```typescript
+import { renderLorem } from "@tp/tp-utilities/lorem";
+
+const list = renderLorem({ type: "ul", length: 3, seed: 42 });
+```
+
 ### CDN URLs
 
 Use `tpPackageCdn` for packages whose repository publishes compiled files under
@@ -33,6 +53,47 @@ import { Board } from '@tp/tp-utilities/board';
 ```typescript
 import { BinaryEngine, SudokuEngine, YakazuEngine } from '@tp/tp-utilities/games';
 ```
+
+### Slide navigation
+
+Use `@tp/tp-utilities/slides` to navigate a deck one group of fragments at a time. Slide indices start at zero. Positive step numbers are sorted numerically. Fragments with the same number appear together.
+
+```typescript
+import { SlideNavigation } from '@tp/tp-utilities/slides';
+
+const steps = [[3, 1, 3], [], [2]];
+const deck = new SlideNavigation();
+deck.load(0, steps.length, steps[0]);
+
+function navigate(direction: -1 | 1) {
+  const change = deck.move(direction);
+  if (change.kind === 'slide') {
+    deck.load(change.index, steps.length, steps[change.index], change.revealAll);
+  }
+  return change;
+}
+
+navigate(1);  // show group 1
+navigate(1);  // show both fragments in group 3
+navigate(1);  // enter the second slide
+navigate(-1); // return to the first slide with both groups visible
+```
+
+Use `deck.preview(1).kind === 'end'` to disable the forward button without changing the slide. For a remote slide, call `load` only after the new content is available. The host handles loading, controls and fragment visibility. Call `restart()` to reset the current slide's progression before replaying its narration.
+
+### Expressions
+
+Use `@tp/tp-utilities/expression` for arithmetic with named numeric inputs. Compile once when sampling a curve. Use `evaluateMathExpression` for a single calculation.
+
+```typescript
+import { compileMathExpression, evaluateMathExpression } from '@tp/tp-utilities/expression';
+
+const height = compileMathExpression('4*x - x^2');
+console.log([0, 1, 2, 3, 4].map(x => height({ x }))); // [0, 3, 4, 3, 0]
+console.log(evaluateMathExpression('sin(PI / 2)')); // 1
+```
+
+The default `math` profile supports `PI`, `E`, powers (`^` and `**`) and functions such as `sqrt`, `pow`, `min` and `max`. Write `2*x` for multiplication. Missing variables, invalid syntax and non-finite results raise errors. Use bare function names such as `sin(x)`. The parser has no access to global objects.
 
 ### Game of Life
 ```typescript

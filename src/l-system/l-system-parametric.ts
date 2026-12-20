@@ -5,14 +5,14 @@
  * Scope (MVP):
  * - Token forms: `F` or `F(1,2,x+1)`
  * - Predecessor match: symbol + arity
- * - Condition eval: JS-expression with safe identifier guard
+ * - Condition eval: numeric and logical expressions with local variables
  * - Successor rendering: replaces param vars in `Symbol(expr,...)`
  *
  * Non-goals (for now):
  * - Context-sensitive predecessors
- * - Full custom expression grammar (delegates to Function)
  */
 
+import { parse } from '../expression/parser.js';
 import type { LSystemRuleV2 } from './l-system.types.js';
 
 export interface LSystemParametricToken {
@@ -24,8 +24,6 @@ export interface LSystemParametricToken {
 export interface LSystemParametricEnv {
   [name: string]: number;
 }
-
-const IDENTIFIER_RE = /[A-Za-z_][A-Za-z0-9_]*/g;
 
 export function tokenizeParametricSentence(sentence: string): LSystemParametricToken[] {
   const tokens: LSystemParametricToken[] = [];
@@ -187,14 +185,7 @@ function evaluateExpression(expr: string, env: LSystemParametricEnv): number | b
   }
 
   assertAllowedCharacters(trimmed);
-  assertIdentifiersAreWhitelisted(trimmed, env);
-
-  const names = Object.keys(env);
-  const values = names.map((name) => env[name] ?? 0);
-
-  // eslint-disable-next-line no-new-func
-  const fn = new Function(...names, `return (${trimmed});`) as (...args: number[]) => number | boolean;
-  return fn(...values);
+  return parse(trimmed, "parametric", env)(env);
 }
 
 function assertAllowedCharacters(expr: string): void {
@@ -202,20 +193,6 @@ function assertAllowedCharacters(expr: string): void {
   const allowed = /^[0-9A-Za-z_+\-*/%().,<>=!&| \t\r\n]+$/;
   if (!allowed.test(expr)) {
     throw new Error(`Unsupported characters in expression: ${expr}`);
-  }
-}
-
-function assertIdentifiersAreWhitelisted(expr: string, env: LSystemParametricEnv): void {
-  const allow = new Set(Object.keys(env));
-  // booleans
-  allow.add('true');
-  allow.add('false');
-
-  const ids = expr.match(IDENTIFIER_RE) ?? [];
-  for (const id of ids) {
-    if (!allow.has(id)) {
-      throw new Error(`Unknown identifier in expression: ${id}`);
-    }
   }
 }
 

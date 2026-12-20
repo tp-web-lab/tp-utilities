@@ -14,3 +14,4 @@
 
 export * from './turtle.js';
 export * from './turtle-dsl.js';
+export * from './replay.js';

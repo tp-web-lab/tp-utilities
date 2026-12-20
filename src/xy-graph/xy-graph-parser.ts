@@ -14,7 +14,7 @@ import type {
 	XYPoint,
 	XYPolarGraph,
 	XYVector,
-} from "./xy-graph.types";
+} from "./xy-graph.types.js";
 
 /**
  * Splits a comma-separated list while ignoring commas nested inside

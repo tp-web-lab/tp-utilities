@@ -22,3 +22,4 @@ export type {
 export { parseCrossword } from './crossword-parser.js';
 export { CrosswordEngine } from './crossword-engine.js';
 export type { CrosswordEngineOptions, CrosswordActiveClues, CrosswordCluePosition, CrosswordStateChangeEvent } from './crossword-engine.js';
+export { splitClueLabel, normalizeClueKey, splitClueParts } from './clues.js';

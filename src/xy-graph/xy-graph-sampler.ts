@@ -1,6 +1,6 @@
 // xy-graph-sampler.ts
 
-import { evaluateMathExpression } from "./safe-math.js";
+import { compileMathExpression } from "../expression/index.js";
 import type {
 	AxisRange,
 	Point,
@@ -10,6 +10,15 @@ import type {
 	XYParametricGraph,
 	XYPolarGraph,
 } from "./xy-graph.types.js";
+
+// A syntax error invalidates the whole curve. A domain error skips only one point.
+function compileCurve(source: string) {
+	try {
+		return compileMathExpression(source);
+	} catch {
+		return undefined;
+	}
+}
 
 /**
  * Sampled curve ready to be rendered as an SVG path.
@@ -80,6 +89,9 @@ function samplingRange(
 function sampleFunctionGraph(diagram: XYFunctionGraph): SampledCurve[] {
 	return diagram.functions.map(({ label, expression, range, lineStyle }) => {
 		const points: Point[] = [];
+		const evaluate = compileCurve(expression);
+		if (!evaluate)
+			return { label, expression, points, ...(lineStyle ? { lineStyle } : {}) };
 		const interval = samplingRange(range, diagram.xAxis);
 		const start = range
 			? Math.max(interval[0], Math.min(...diagram.xAxis))
@@ -94,7 +106,7 @@ function sampleFunctionGraph(diagram: XYFunctionGraph): SampledCurve[] {
 			const x = interpolate(start, end, index, diagram.samples);
 
 			try {
-				const y = evaluateMathExpression(expression, { x });
+				const y = evaluate({ x });
 
 				if (Number.isFinite(y)) {
 					points.push({ x, y });
@@ -121,14 +133,18 @@ function sampleParametricGraph(diagram: XYParametricGraph): SampledCurve[] {
 		({ label, xExpression, yExpression, range, lineStyle }) => {
 			const points: Point[] = [];
 			const expression = `{ x = ${xExpression}; y = ${yExpression} }`;
+			const evaluateX = compileCurve(xExpression);
+			const evaluateY = compileCurve(yExpression);
+			if (!evaluateX || !evaluateY)
+				return { label, expression, points, ...(lineStyle ? { lineStyle } : {}) };
 			const interval = samplingRange(range, diagram.tAxis);
 
 			for (let index = 0; index < diagram.samples; index += 1) {
 				const t = interpolate(interval[0], interval[1], index, diagram.samples);
 
 				try {
-					const x = evaluateMathExpression(xExpression, { t });
-					const y = evaluateMathExpression(yExpression, { t });
+					const x = evaluateX({ t });
+					const y = evaluateY({ t });
 
 					if (Number.isFinite(x) && Number.isFinite(y)) {
 						points.push({ x, y });
@@ -154,13 +170,16 @@ function sampleParametricGraph(diagram: XYParametricGraph): SampledCurve[] {
 function samplePolarGraph(diagram: XYPolarGraph): SampledCurve[] {
 	return diagram.functions.map(({ label, expression, range, lineStyle }) => {
 		const points: Point[] = [];
+		const evaluate = compileCurve(expression);
+		if (!evaluate)
+			return { label, expression, points, ...(lineStyle ? { lineStyle } : {}) };
 		const interval = samplingRange(range, diagram.thetaAxis);
 
 		for (let index = 0; index < diagram.samples; index += 1) {
 			const t = interpolate(interval[0], interval[1], index, diagram.samples);
 
 			try {
-				const r = evaluateMathExpression(expression, { t });
+				const r = evaluate({ t });
 				const x = r * Math.cos(t);
 				const y = r * Math.sin(t);
 

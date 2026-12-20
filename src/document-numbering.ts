@@ -557,11 +557,14 @@ export function extractNativeNumbering(
 	const literals: string[] = [];
 	const pattern =
 		language === "latex"
-			? /\\begin\{(lstlisting|verbatim|Verbatim)\}[\s\S]*?\\end\{\1\}/g
+			? /(?<!\\)%[^\n]*|\\begin\{(lstlisting|latexviewer|tikzviewer|verbatim|verbatim\*|Verbatim|comment)\}[\s\S]*?\\end\{\1\}|\\verb\*?([^a-zA-Z\s]).*?\2/g
 			: language === "asciidoc"
 				? /^(----+|\.\.\.\.+|\+\+\+\++)[^\n]*\n[\s\S]*?^\1[ \t]*$/gm
 				: /(?!)/g;
 	source = source.replace(pattern, (block) => {
+		// A commented opening delimiter must not consume the next environment.
+		// Leave comments visible until numbering declarations have been read.
+		if (language === "latex" && block.startsWith("%")) return block;
 		const id = literals.push(block) - 1;
 		return `TPNUMBERINGLITERAL${id}END`;
 	});

@@ -1,5 +1,6 @@
 // xy-graph-renderer.ts
 
+import { escapeHtmlAttribute as escapeHtml } from '../html/index.js';
 import type { XYGraphDiagram, XYLineStyle } from "./xy-graph.types.js";
 import type { SampledCurve } from "./xy-graph-sampler.js";
 
@@ -66,20 +67,6 @@ const POINT = {
  * Default number of ticks per axis.
  */
 const TICK_COUNT = 9;
-
-/**
- * Escapes text before injecting it into SVG markup.
- *
- * @param value - Raw text value.
- * @returns HTML-safe text.
- */
-function escapeHtml(value: string): string {
-	return value
-		.replaceAll("&", "&amp;")
-		.replaceAll("<", "&lt;")
-		.replaceAll(">", "&gt;")
-		.replaceAll('"', "&quot;");
-}
 
 /**
  * Formats a numeric tick label.

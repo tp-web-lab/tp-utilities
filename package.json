@@ -14,6 +14,10 @@
       "types": "./dist/board/index.d.ts",
       "import": "./dist/board/index.js"
     },
+    "./expression": {
+      "types": "./dist/expression/index.d.ts",
+      "import": "./dist/expression/index.js"
+    },
     "./game-life": {
       "types": "./dist/game-life/index.d.ts",
       "import": "./dist/game-life/index.js"
@@ -42,13 +46,53 @@
       "types": "./dist/games/yakazu/index.d.ts",
       "import": "./dist/games/yakazu/index.js"
     },
+    "./highlight": {
+      "types": "./dist/highlight/index.d.ts",
+      "import": "./dist/highlight/index.js"
+    },
+    "./html": {
+      "types": "./dist/html/index.d.ts",
+      "import": "./dist/html/index.js"
+    },
+    "./iframe": {
+      "types": "./dist/iframe/index.d.ts",
+      "import": "./dist/iframe/index.js"
+    },
     "./l-system": {
       "types": "./dist/l-system/index.d.ts",
       "import": "./dist/l-system/index.js"
     },
+    "./lorem": {
+      "types": "./dist/lorem/index.d.ts",
+      "import": "./dist/lorem/index.js"
+    },
+    "./mathjax": {
+      "types": "./dist/mathjax/index.d.ts",
+      "import": "./dist/mathjax/index.js"
+    },
+    "./resources": {
+      "types": "./dist/resources/index.d.ts",
+      "import": "./dist/resources/index.js"
+    },
+    "./slides": {
+      "types": "./dist/slides/index.d.ts",
+      "import": "./dist/slides/index.js"
+    },
+    "./text": {
+      "types": "./dist/text/index.d.ts",
+      "import": "./dist/text/index.js"
+    },
+    "./theme": {
+      "types": "./dist/theme/index.d.ts",
+      "import": "./dist/theme/index.js"
+    },
     "./turtle": {
       "types": "./dist/turtle/index.d.ts",
       "import": "./dist/turtle/index.js"
+    },
+    "./viewer": {
+      "types": "./dist/viewer/index.d.ts",
+      "import": "./dist/viewer/index.js"
     },
     "./xy-graph": {
       "types": "./dist/xy-graph/index.d.ts",
@@ -64,7 +108,8 @@
     "build": "tsc --project tsconfig.json",
     "build:watch": "tsc --project tsconfig.json --watch",
     "clean": "rm -rf dist",
-    "prepack": "pnpm build"
+    "prepack": "pnpm build",
+    "test": "pnpm build && node --test tests/*.test.mjs"
   },
   "keywords": [
     "utilities",

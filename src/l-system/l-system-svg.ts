@@ -3,6 +3,7 @@
  * @summary SVG renderer for L-system turtle segments.
  */
 
+import { escapeHtml } from '../html/index.js';
 import type { LSystemSvgOptions, LSystemTurtleResult } from './l-system.types.js';
 
 const DEFAULT_WIDTH = 800;
@@ -108,13 +109,4 @@ function renderPolyline(
 
 function round(value: number): string {
   return value.toFixed(3).replace(/\.?0+$/, '');
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
 }
