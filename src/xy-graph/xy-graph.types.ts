@@ -114,8 +114,29 @@ export type XYParametricGraph = XYGraphBase & {
 	functions: LabeledParametricExpression[];
 };
 
+/** Curve with its own coordinate system in a mixed plot. */
+export type XYMixedCurve =
+	| (LabeledExpression & { kind: "xyFunctionGraph" | "xyPolarGraph" })
+	| (LabeledParametricExpression & { kind: "xyParametricGraph" });
+
+/** Named curves sharing Cartesian display axes and independent sampling domains. */
+export type XYMixedGraph = XYGraphBase & {
+	/** Inferred when several curve kinds share a plot. */
+	kind: "xyMixedGraph";
+	/** Default parameter interval for parametric curves. */
+	tAxis: AxisRange;
+	/** Default angular interval for polar curves. */
+	thetaAxis: AxisRange;
+	/** Curves in declaration order. */
+	functions: XYMixedCurve[];
+};
+
 /** Any supported XY plot definition. */
-export type XYGraphDiagram = XYFunctionGraph | XYParametricGraph | XYPolarGraph;
+export type XYGraphDiagram =
+	| XYFunctionGraph
+	| XYParametricGraph
+	| XYPolarGraph
+	| XYMixedGraph;
 
 /** Point annotation with an optional label offset. */
 export type XYPoint = {

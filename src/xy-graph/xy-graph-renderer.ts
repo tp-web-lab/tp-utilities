@@ -1,6 +1,6 @@
 // xy-graph-renderer.ts
 
-import { escapeHtmlAttribute as escapeHtml } from '../html/index.js';
+import { escapeHtmlAttribute as escapeHtml } from "../html/index.js";
 import type { XYGraphDiagram, XYLineStyle } from "./xy-graph.types.js";
 import type { SampledCurve } from "./xy-graph-sampler.js";
 
@@ -181,11 +181,12 @@ function getCurveEquation(
 	diagram: XYGraphDiagram,
 	curve: SampledCurve,
 ): string {
-	if (diagram.kind === "xyPolarGraph") {
+	const kind = curve.kind ?? diagram.kind;
+	if (kind === "xyPolarGraph") {
 		return `r = ${curve.expression}`;
 	}
 
-	if (diagram.kind === "xyParametricGraph") {
+	if (kind === "xyParametricGraph") {
 		return curve.expression;
 	}
 

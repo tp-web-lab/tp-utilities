@@ -10,6 +10,7 @@ import type {
 	XYGraphBase,
 	XYGraphDiagram,
 	XYLineStyle,
+	XYMixedCurve,
 	XYParametricGraph,
 	XYPoint,
 	XYPolarGraph,
@@ -503,13 +504,8 @@ function mergeMultilineBlocks(source: string): string[] {
 	return result;
 }
 
-type NamedCurve = {
-	kind: "xyFunctionGraph" | "xyPolarGraph" | "xyParametricGraph";
-	value: LabeledExpression | LabeledParametricExpression;
-};
-
 /** Named curves keep expressions as text for the safe mathematical sampler. */
-function parseNamedCurve(line: string): NamedCurve {
+function parseNamedCurve(line: string): XYMixedCurve {
 	const match =
 		/^curve\s+([A-Za-z_]\w*)\s*=\s*(function|polar|parametric)\((.*)\)\s*(?:style\s*=\s*([\w-]+))?$/.exec(
 			line,
@@ -547,15 +543,14 @@ function parseNamedCurve(line: string): NamedCurve {
 	if (curveType === "parametric")
 		return {
 			kind: "xyParametricGraph",
-			value: {
-				...options,
-				xExpression: args[0] ?? "",
-				yExpression: args[1] ?? "",
-			},
+			...options,
+			xExpression: args[0] ?? "",
+			yExpression: args[1] ?? "",
 		};
 	return {
 		kind: curveType === "polar" ? "xyPolarGraph" : "xyFunctionGraph",
-		value: { ...options, expression: args[0] ?? "" },
+		...options,
+		expression: args[0] ?? "",
 	};
 }
 
@@ -617,33 +612,23 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 		.map((line) => line.trim())
 		.filter((line) => line.length > 0);
 
-	// A shared point/vector construction defaults to Cartesian coordinates.
-	if (
-		/^(?:label|title)\s*=|^(?:point|vector)\s/.test(lines[0] ?? "") ||
-		/^\s*(?:x-axis|y-axis|x-ticks|y-ticks|legend-x|legend-y|grid|x-axis-at|y-axis-at|samples|anim|t-axis|theta-axis|functions|points|vectors)\s*=/.test(
-			source.trimStart(),
-		)
-	)
-		lines.unshift("xyFunctionGraph");
-	let kind = lines[0];
 	const curves = lines
 		.filter((line) => /^curve\b/.test(line))
 		.map(parseNamedCurve);
-	const explicitKind = /^xy(?:Function|Polar|Parametric)Graph$/.test(
-		source.trimStart().split("\n")[0]?.trim() ?? "",
-	);
-	if (
-		!explicitKind &&
-		curves.length &&
-		(kind === "xyFunctionGraph" || /^curve\b/.test(kind ?? ""))
-	) {
-		kind = curves[0]?.kind;
-		if (/^curve\b/.test(lines[0] ?? ""))
-			lines.unshift(kind ?? "xyFunctionGraph");
-	}
-	for (const curve of curves)
-		if (curve.kind !== kind)
-			throw new Error("All curves must use the graph coordinate kind.");
+	// A legacy header constrains every curve. Otherwise infer the kind after
+	// reading all declarations, independently of their order.
+	const headerless =
+		/^(?:label|title)\s*=|^(?:point|vector|curve)\s/.test(lines[0] ?? "") ||
+		/^\s*(?:x-axis|y-axis|x-ticks|y-ticks|legend-x|legend-y|grid|x-axis-at|y-axis-at|samples|anim|t-axis|theta-axis|functions|points|vectors)\s*=/.test(
+			source.trimStart(),
+		);
+	const firstKind = curves[0]?.kind ?? "xyFunctionGraph";
+	const mixed = curves.some((curve) => curve.kind !== firstKind);
+	if (!headerless && lines[0] === "xyMixedGraph")
+		throw new Error("Omit the graph header to mix named curves.");
+	if (!headerless && curves.some((curve) => curve.kind !== lines[0]))
+		throw new Error("Remove the graph header to use different curve kinds.");
+	const kind = headerless ? (mixed ? "xyMixedGraph" : firstKind) : lines[0];
 	const namedPoints: XYPoint[] = [];
 	const namedVectors: { label: string; from: string; to: string }[] = [];
 	let sharedTitle = false;
@@ -666,7 +651,7 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 	let functions: LabeledExpression[] = [];
 	let parametricFunctions: LabeledParametricExpression[] = [];
 
-	for (const line of lines.slice(1)) {
+	for (const line of lines.slice(headerless ? 0 : 1)) {
 		if (/^curve\b/.test(line)) continue;
 		if (/^(?:label|title)\s*=/.test(line)) {
 			if (sharedTitle || base.title !== undefined)
@@ -743,6 +728,10 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 		} else if (line.startsWith("samples")) {
 			base.samples = Number(line.replace("samples", "").trim());
 		} else if (line.startsWith("functions")) {
+			if (kind === "xyMixedGraph")
+				throw new Error(
+					"Use named curve declarations instead of a functions list in a mixed plot.",
+				);
 			if (kind === "xyParametricGraph") {
 				parametricFunctions = parseParametricFunctionList(line);
 			} else {
@@ -770,20 +759,11 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 			...(base.vectors ?? []),
 		].map((item) => item.label),
 	);
-	for (const item of [
-		...namedPoints,
-		...namedVectors,
-		...curves.map((curve) => curve.value),
-	]) {
+	for (const item of [...namedPoints, ...namedVectors, ...curves]) {
 		if (names.has(item.label))
 			throw new Error(`Duplicate object name: ${item.label}`);
 		names.add(item.label);
 	}
-	for (const curve of curves) {
-		if ("expression" in curve.value) functions.push(curve.value);
-		else parametricFunctions.push(curve.value);
-	}
-
 	base.points = [...(base.points ?? []), ...namedPoints];
 	const points = new Map(base.points.map((point) => [point.label, point]));
 	for (const vector of namedVectors) {
@@ -807,16 +787,8 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 		});
 	}
 
-	const objectNames = new Set(
-		[
-			...functions,
-			...parametricFunctions,
-			...(base.points ?? []),
-			...(base.vectors ?? []),
-		].map((item) => item.label),
-	);
 	for (const name of (base.anim ?? []).flat()) {
-		if (!objectNames.has(name)) throw new Error(`Unknown anim object: ${name}`);
+		if (!names.has(name)) throw new Error(`Unknown anim object: ${name}`);
 	}
 
 	for (const [name, position, range] of [
@@ -831,6 +803,15 @@ export function parseXYGraph(source: string): XYGraphDiagram {
 		) {
 			throw new Error(`Position invalide pour ${name} : ${position}`);
 		}
+	}
+
+	if (kind === "xyMixedGraph") {
+		return { ...base, kind, thetaAxis, tAxis, functions: curves };
+	}
+	// Preserve the original public representation for single-kind graphs.
+	for (const { kind: _kind, ...curve } of curves) {
+		if ("expression" in curve) functions.push(curve);
+		else parametricFunctions.push(curve);
 	}
 
 	if (
